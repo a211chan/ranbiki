@@ -1,0 +1,42 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-noto-sans-jp), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+:root {
+  color-scheme: dark;
+  --bg: #09090d;
+}
+
+html,
+body {
+  background-color: var(--bg);
+  color: #e4e4e7;
+}
+
+body {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+/* 微細なブルー / パープルのアンビエント光 */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 40% at 0% 0%, rgb(99 102 241 / 0.14), transparent 70%),
+    radial-gradient(50% 35% at 100% 15%, rgb(168 85 247 / 0.1), transparent 70%),
+    radial-gradient(70% 45% at 50% 110%, rgb(56 189 248 / 0.08), transparent 70%);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

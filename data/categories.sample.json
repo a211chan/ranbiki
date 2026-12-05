@@ -1,0 +1,67 @@
+{
+  "categories": [
+    {
+      "id": "video",
+      "label": "映像・配信",
+      "icon": "clapperboard",
+      "color": "pink",
+      "guide": "ライブ配信・動画配信サービス、配信プロトコル（WebRTC, SRT, HLS, MoQ 等）、CDN・プレーヤー、映像制作・編集、カメラ・モニター・スイッチャー等の撮影／放送機材、放送業界、配信障害"
+    },
+    {
+      "id": "ai",
+      "label": "AI",
+      "icon": "sparkles",
+      "color": "violet",
+      "guide": "生成AI・LLM・機械学習のモデル、研究、製品、AI企業の動向"
+    },
+    {
+      "id": "dev",
+      "label": "開発",
+      "icon": "code",
+      "color": "green",
+      "guide": "ソフトウェア開発。プログラミング言語、フレームワーク、開発ツール、OSS、インフラ運用・クラウドの技術"
+    },
+    {
+      "id": "gadget",
+      "label": "ガジェット",
+      "icon": "smartphone",
+      "color": "orange",
+      "guide": "一般消費者向けの端末・家電・周辺機器（スマホ、PC、ウェアラブル等）。業務用の映像機材は含めない"
+    },
+    {
+      "id": "business",
+      "label": "ビジネス",
+      "icon": "briefcase",
+      "color": "amber",
+      "guide": "企業経営、M&A、市場、経済、雇用"
+    },
+    {
+      "id": "science",
+      "label": "サイエンス",
+      "icon": "flask",
+      "color": "cyan",
+      "guide": "科学研究、宇宙、医療、環境"
+    },
+    {
+      "id": "world",
+      "label": "国際",
+      "icon": "globe",
+      "color": "indigo",
+      "guide": "国際情勢、政治、社会"
+    },
+    {
+      "id": "culture",
+      "label": "カルチャー",
+      "icon": "palette",
+      "color": "rose",
+      "guide": "エンタメ、ゲーム、アニメ、生活、スポーツ"
+    },
+    {
+      "id": "tech",
+      "label": "テック",
+      "icon": "cpu",
+      "color": "sky",
+      "guide": "ほかのどれにも当てはまらないIT・テクノロジー全般（半導体、セキュリティ、通信、ネットサービス等）。迷ったときの受け皿"
+    }
+  ]
+}

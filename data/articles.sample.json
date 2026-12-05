@@ -1,0 +1,116 @@
+{
+  "generated_at": "2026-11-22T09:00:00+09:00",
+  "is_dummy": true,
+  "articles": [
+    {
+      "id": "dummy-001",
+      "title": "WebRTCとSRTを併用した超低遅延ライブ配信の構成例",
+      "url": "https://example.com/articles/webrtc-srt",
+      "source": "Example Tech",
+      "published": "2026-11-22T07:30:00+09:00",
+      "category": "video",
+      "summary": "取材現場からSRTで素材を送り、配信側でWebRTCに変換して視聴者へ届けるハイブリッド構成を解説。遅延は1秒未満を実現しつつ、回線揺らぎにはSRTの再送制御で耐える。",
+      "score": 96,
+      "reason": "ライブ配信・低遅延技術への関心に直結"
+    },
+    {
+      "id": "dummy-002",
+      "title": "LLMエージェントを社内運用業務に導入した半年間の振り返り",
+      "url": "https://example.com/articles/llm-agent-ops",
+      "source": "Example AI Lab",
+      "published": "2026-11-22T06:10:00+09:00",
+      "category": "ai",
+      "summary": "チケット一次切り分けと定型レポート作成をエージェントに任せた結果、対応時間が約4割短縮。権限設計と人間の承認ステップを最初から組み込んだことが成功要因だったという。",
+      "score": 92,
+      "reason": "生成AIの実用事例と運用効率化の両方に該当"
+    },
+    {
+      "id": "dummy-003",
+      "title": "Next.jsの新しいキャッシュモデルを本番で使って分かったこと",
+      "url": "https://example.com/articles/nextjs-cache",
+      "source": "Example Dev Blog",
+      "published": "2026-11-21T22:45:00+09:00",
+      "category": "dev",
+      "summary": "Cache Componentsを有効化した中規模サイトの移行記録。動的データの境界を明示する書き方に慣れるまで時間はかかるが、TTFBが安定し、キャッシュ起因の不具合は減った。",
+      "score": 88,
+      "reason": "Next.js / TypeScript の開発トピック"
+    },
+    {
+      "id": "dummy-004",
+      "title": "小型Macをホームサーバーにする人が増えている理由",
+      "url": "https://example.com/articles/mac-home-server",
+      "source": "Example Gadget",
+      "published": "2026-11-21T20:00:00+09:00",
+      "category": "gadget",
+      "summary": "省電力・静音でありながらローカルLLMも動かせる性能が評価され、自宅サーバー用途での購入が増加。Tailscaleなどと組み合わせて外出先から使う構成が定番化しつつある。",
+      "score": 81,
+      "reason": "ガジェットの要点のみ。自宅運用との関連あり"
+    },
+    {
+      "id": "dummy-005",
+      "title": "ブラウザ標準APIだけで作る動画プレーヤーの最新事情",
+      "url": "https://example.com/articles/browser-player",
+      "source": "Example Web",
+      "published": "2026-11-21T18:20:00+09:00",
+      "category": "video",
+      "summary": "Media Source ExtensionsとWebCodecsの普及により、ライブラリに頼らない軽量プレーヤーの実装が現実的に。ただしDRMや広告挿入が必要な場合は既存プレーヤーが依然有利。",
+      "score": 85,
+      "reason": "プレーヤー実装への関心に該当"
+    },
+    {
+      "id": "dummy-006",
+      "title": "SLAを守りながら夜間アラートを減らす監視設計",
+      "url": "https://example.com/articles/alert-design",
+      "source": "Example Ops",
+      "published": "2026-11-21T15:00:00+09:00",
+      "category": "business",
+      "summary": "アラートを「即時対応」「翌営業日」「記録のみ」の3段階に分け、SLOと紐づけて閾値を見直した事例。夜間呼び出しは月20件から3件に減り、取りこぼしも発生していない。",
+      "score": 78,
+      "reason": "インフラ運用の効率化"
+    },
+    {
+      "id": "dummy-007",
+      "title": "量子誤り訂正、実用化に向けた新たな節目",
+      "url": "https://example.com/articles/quantum-ec",
+      "source": "Example Science",
+      "published": "2026-11-21T12:30:00+09:00",
+      "category": "science",
+      "summary": "研究チームが論理量子ビットのエラー率を物理量子ビット以下に抑えることに成功したと発表。実用的な量子計算機への道筋が一段明確になったが、規模拡大にはなお課題が残る。",
+      "score": 62,
+      "reason": "科学トピック（関心度は中程度）"
+    },
+    {
+      "id": "dummy-008",
+      "title": "ローカルで動く小型言語モデル、日本語性能の比較",
+      "url": "https://example.com/articles/local-slm",
+      "source": "Example AI Lab",
+      "published": "2026-11-21T10:00:00+09:00",
+      "category": "ai",
+      "summary": "8GB前後のメモリで動作する小型モデル6種を日本語の要約・分類タスクで比較。要約ではモデル間の差が小さい一方、指示追従と出力形式の安定性には大きな差が見られた。",
+      "score": 87,
+      "reason": "生成AIの実用・開発ツール"
+    },
+    {
+      "id": "dummy-009",
+      "title": "各国で進むAI規制、企業が今から準備すべきこと",
+      "url": "https://example.com/articles/ai-regulation",
+      "source": "Example World",
+      "published": "2026-11-20T21:00:00+09:00",
+      "category": "world",
+      "summary": "主要国のAI関連規制の施行スケジュールを整理。利用目的の記録、出力の人間によるレビュー体制、データの出所管理の3点は、どの地域でも共通して求められる見込み。",
+      "score": 70,
+      "reason": "生成AIの周辺動向"
+    },
+    {
+      "id": "dummy-010",
+      "title": "開発者向けターミナル環境、2026年の定番構成",
+      "url": "https://example.com/articles/terminal-setup",
+      "source": "Example Dev Blog",
+      "published": "2026-11-20T18:40:00+09:00",
+      "category": "dev",
+      "summary": "tmuxとモダンなシェル、AIコーディングエージェントを組み合わせた構成が主流に。複数マシン間で設定をdotfilesで同期し、SSH越しでも同じ体験を得る工夫が紹介されている。",
+      "score": 83,
+      "reason": "開発環境・効率化"
+    }
+  ]
+}

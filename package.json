@@ -1,0 +1,36 @@
+{
+  "name": "ranbiki",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "service:install": "scripts/launchd/service.sh install",
+    "service:restart": "scripts/launchd/service.sh restart",
+    "service:status": "scripts/launchd/service.sh status",
+    "service:fetch": "scripts/launchd/service.sh fetch",
+    "service:plan": "scripts/launchd/service.sh plan",
+    "service:logs": "scripts/launchd/service.sh logs",
+    "service:uninstall": "scripts/launchd/service.sh uninstall"
+  },
+  "dependencies": {
+    "framer-motion": "^14.14.0",
+    "lucide-react": "^1.77.0",
+    "next": "16.4.6",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "server-only": "^0.0.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.6",
+    "tailwindcss": "4.3.3",
+    "typescript": "^5"
+  }
+}

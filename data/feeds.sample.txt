@@ -1,0 +1,11 @@
+# 購読フィードのひな形。data/feeds.txt が無いときにこの内容を使う（チューニングで追加すると feeds.txt が作られる）
+# 1行1URL。# で始まる行はコメント
+https://news.ycombinator.com/rss
+https://www.publickey1.jp/atom.xml
+https://gigazine.net/news/rss_2.0/
+https://rss.itmedia.co.jp/rss/2.0/itmedia_all.xml
+https://feeds.arstechnica.com/arstechnica/index
+# 映像配信・制作
+https://jp.pronews.com/feed
+https://av.watch.impress.co.jp/data/rss/1.0/avw/feed.rdf
+https://webrtchacks.com/feed/

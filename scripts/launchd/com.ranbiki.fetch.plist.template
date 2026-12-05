@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Ranbiki 自動更新（__TICK__ 秒ごとに schedule.py tick を実行し、朝・昼・夜の予定時刻なら取得する）。service.sh が __VAR__ を置換して配置する -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.ranbiki.fetch</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>__ROOT__/scripts/run_schedule.sh</string>
+    <string>tick</string>
+  </array>
+
+  <key>WorkingDirectory</key>
+  <string>__ROOT__</string>
+
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>__PATH__</string>
+    <key>PYTHONUNBUFFERED</key>
+    <string>1</string>
+  </dict>
+
+  <key>StartInterval</key>
+  <integer>__TICK__</integer>
+  <key>RunAtLoad</key>
+  <true/>
+  <!-- 予定時刻を過ぎていれば次の確認で実行する（3時間以上遅れた回は見送り） -->
+
+  <key>LowPriorityIO</key>
+  <true/>
+  <key>Nice</key>
+  <integer>10</integer>
+
+  <key>StandardOutPath</key>
+  <string>__LOG_DIR__/fetch.log</string>
+  <key>StandardErrorPath</key>
+  <string>__LOG_DIR__/fetch.log</string>
+</dict>
+</plist>

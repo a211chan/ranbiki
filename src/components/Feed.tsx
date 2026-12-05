@@ -1,0 +1,267 @@
+"use client";
+
+import { AnimatePresence, motion } from "framer-motion";
+import { Bookmark, Clock, Eye, Inbox } from "lucide-react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
+import type { Article, ArticlesFile } from "@/lib/types";
+import { useCategories } from "./CategoryContext";
+import { ArticleCard, cardVariants } from "./ArticleCard";
+import { ArticleSheet } from "./ArticleSheet";
+import { CategoryTabs, type TabKey } from "./CategoryTabs";
+import type { UserState } from "./useUserState";
+import type { Watchlist } from "./useWatchlist";
+
+interface Props {
+  data: ArticlesFile | null;
+  error: string | null;
+  user: UserState;
+  watchlist: Watchlist;
+  onSeen: (id: string, resurfaced: boolean) => void;
+  onOpened: (id: string) => void;
+}
+
+const containerVariants = {
+  hidden: {},
+  show: { transition: { staggerChildren: 0.05, delayChildren: 0.05 } },
+};
+
+/** Bento: 先頭と7件ごとに横長カードを挟んでリズムを作る */
+function isWide(index: number, article: Article): boolean {
+  return index === 0 ? article.score >= 80 : index % 7 === 0;
+}
+
+export function Feed({ data, error, user, watchlist, onSeen, onOpened }: Props) {
+  const [tab, setTab] = useState<TabKey>("all");
+  const [selected, setSelected] = useState<Article | null>(null);
+  // 開いた記事は、タブを切り替えるまで元の場所に残す（開いた瞬間に一覧から消えないように）
+  const [sticky, setSticky] = useState<Set<string>>(() => new Set());
+
+  const articles = useMemo(() => data?.articles ?? [], [data]);
+  const byId = useMemo(() => new Map(articles.map((a) => [a.id, a])), [articles]);
+  const { classes, missed, resurface } = user.attention;
+
+  // 登録・解除を即座に反映するため、記事の watched フラグより現在の登録状況を優先する
+  const isWatched = useCallback(
+    (a: Article) => (a.feed ? watchlist.feeds.has(a.feed) : !!a.watched),
+    [watchlist.feeds],
+  );
+  const keep = useCallback((a: Article) => !user.read.has(a.id) || sticky.has(a.id), [user.read, sticky]);
+
+  // 「すべて」タブの上部セクション
+  const sections = useMemo(() => {
+    if (tab !== "all") return null;
+    const used = new Set<string>();
+    const take = (list: Article[]) => {
+      const out = list.filter((a) => !used.has(a.id) && keep(a));
+      out.forEach((a) => used.add(a.id));
+      return out;
+    };
+    const missedList = take(missed.flatMap((id) => byId.get(id) ?? []));
+    const later = take(resurface.flatMap((id) => byId.get(id) ?? []));
+    const rest = articles.filter((a) => !used.has(a.id));
+    // 見送った記事は既読にせず、下にまとめる（並びは閲覧開始時点で固定）
+    const skipped = rest.filter((a) => classes[a.id] === "skipped" && !user.read.has(a.id));
+    const skippedIds = new Set(skipped.map((a) => a.id));
+    return { missed: missedList, later, main: rest.filter((a) => !skippedIds.has(a.id)), skipped };
+  }, [tab, classes, missed, resurface, byId, articles, keep, user.read]);
+
+  // タブはカテゴリ定義の並び。定義に無いカテゴリ（変更直後の古い記事）は後ろにまとめる
+  const { order } = useCategories();
+  const tabs = useMemo<TabKey[]>(() => {
+    const present = new Set(articles.map((a) => a.category));
+    const known = order.filter((c) => present.has(c));
+    const unknown = [...present].filter((c) => !order.includes(c));
+    return ["all", "later", "saved", ...known, ...unknown];
+  }, [articles, order]);
+
+  const visible = useMemo<Article[]>(() => {
+    if (tab === "all") return [];
+    if (tab === "saved") return user.saved;
+    if (tab === "later") return user.later;
+    return articles.filter((a) => a.category === tab);
+  }, [articles, tab, user.saved, user.later]);
+
+  const changeTab = (key: TabKey) => {
+    setTab(key);
+    setSticky(new Set());
+  };
+
+  const open = (a: Article) => {
+    setSelected(a);
+    setSticky((s) => new Set(s).add(a.id));
+    onOpened(a.id);
+    user.markOpened(a.id);
+  };
+
+  const toggleWatch = async (a: Article): Promise<string | null> => {
+    if (!a.feed) return null;
+    const site = watchlist.sites.find((s) => s.feed === a.feed);
+    if (site) {
+      await watchlist.remove(site.id);
+      return null;
+    }
+    const res = await watchlist.add(a.feed, a.source);
+    return res.ok ? null : res.error;
+  };
+
+  const card = (a: Article, i: number, opts: { wide?: boolean; resurfaced?: boolean } = {}) => (
+    <ArticleCard
+      key={a.id}
+      article={a}
+      wide={opts.wide ?? isWide(i, a)}
+      read={user.read.has(a.id)}
+      saved={user.savedIds.has(a.id)}
+      watched={isWatched(a)}
+      onSeen={(x) => onSeen(x.id, !!opts.resurfaced)}
+      later={user.laterIds.has(a.id)}
+      onOpen={open}
+    />
+  );
+
+  const isEmpty = sections
+    ? !sections.missed.length && !sections.later.length && !sections.main.length && !sections.skipped.length
+    : visible.length === 0;
+  const hasTopSections = !!sections && sections.missed.length + sections.later.length > 0;
+
+  return (
+    <>
+      <div className="sticky top-0 z-20 -mx-4 bg-gradient-to-b from-[#09090D] via-[#09090D]/90 to-transparent px-4 pt-2 pb-4">
+        <CategoryTabs
+          tabs={tabs}
+          active={tab}
+          onChange={changeTab}
+          counts={{ later: user.later.length, saved: user.saved.length }}
+        />
+      </div>
+
+      {data?.is_dummy && tab !== "saved" && (
+        <p className="mb-3 rounded-2xl border border-amber-200/10 bg-amber-200/5 px-4 py-2 text-xs text-amber-100/70">
+          ダミーデータを表示中です。右上の「取得」を押すと実際の記事に置き換わります（GEMINI_API_KEY が必要）。
+        </p>
+      )}
+
+      {error && tab !== "saved" && tab !== "later" ? (
+        <EmptyState icon={<Inbox className="size-10" strokeWidth={1.25} />} message={error} />
+      ) : !data && tab !== "saved" && tab !== "later" ? (
+        <SkeletonGrid />
+      ) : isEmpty ? (
+        <EmptyState
+          icon={
+            tab === "later" ? (
+              <Clock className="size-10" strokeWidth={1.25} />
+            ) : tab === "saved" ? (
+              <Bookmark className="size-10" strokeWidth={1.25} />
+            ) : (
+              <Inbox className="size-10" strokeWidth={1.25} />
+            )
+          }
+          message={
+            tab === "saved"
+              ? "保存した記事はまだありません。記事を開いて「保存」をタップしてください。"
+              : tab === "later"
+                ? "あとで読む記事はありません。記事を開いて「あとで読む」をタップすると入れられます。"
+                : "記事がありません"
+          }
+        />
+      ) : (
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={tab}
+            className="grid grid-flow-dense grid-cols-2 gap-3"
+            variants={containerVariants}
+            initial="hidden"
+            animate="show"
+            exit={{ opacity: 0, transition: { duration: 0.12 } }}
+          >
+            {sections ? (
+              <>
+                {sections.missed.length > 0 && (
+                  <SectionLabel icon={<Eye className="size-3.5" />} tone="sky">
+                    見逃していた記事
+                  </SectionLabel>
+                )}
+                {sections.missed.map((a) => card(a, 0, { wide: sections.missed.length === 1 }))}
+                {sections.later.length > 0 && (
+                  <SectionLabel icon={<Clock className="size-3.5" />} tone="violet">
+                    もう一度どう？
+                  </SectionLabel>
+                )}
+                {sections.later.map((a) => card(a, 0, { wide: sections.later.length === 1, resurfaced: true }))}
+                {hasTopSections && sections.main.length > 0 && <SectionLabel>すべての記事</SectionLabel>}
+                {sections.main.map((a, i) => card(a, i))}
+                {sections.skipped.length > 0 && (
+                  <SectionLabel>見送った記事（タイトルを見て開かなかったもの）</SectionLabel>
+                )}
+                {sections.skipped.map((a, i) => card(a, i + 1, { wide: false }))}
+              </>
+            ) : (
+              visible.map((a, i) => card(a, i))
+            )}
+          </motion.div>
+        </AnimatePresence>
+      )}
+
+      <ArticleSheet
+        article={selected}
+        onClose={() => setSelected(null)}
+        saved={!!selected && user.savedIds.has(selected.id)}
+        onToggleSave={user.toggleSaved}
+        onOpenOriginal={(a) => user.recordClick(a.id)}
+        watched={!!selected && isWatched(selected)}
+        onToggleWatch={toggleWatch}
+        later={!!selected && user.laterIds.has(selected.id)}
+        onToggleLater={(a) => user.toggleLater(a)}
+      />
+    </>
+  );
+}
+
+function SectionLabel({
+  children,
+  icon,
+  tone = "zinc",
+}: {
+  children: ReactNode;
+  icon?: ReactNode;
+  tone?: "amber" | "sky" | "violet" | "zinc";
+}) {
+  return (
+    <motion.h2
+      variants={cardVariants}
+      className={`col-span-2 mt-1 flex items-center gap-1.5 px-1 text-xs font-semibold tracking-wide ${
+        tone === "amber"
+          ? "text-amber-200/90"
+          : tone === "sky"
+            ? "text-sky-200/90"
+            : tone === "violet"
+              ? "text-violet-200/90"
+              : "text-zinc-500"
+      }`}
+    >
+      {icon}
+      {children}
+    </motion.h2>
+  );
+}
+
+function SkeletonGrid() {
+  return (
+    <div className="grid grid-cols-2 gap-3" aria-hidden>
+      {Array.from({ length: 6 }).map((_, i) => (
+        <div
+          key={i}
+          className={`h-44 animate-pulse rounded-3xl bg-white/[0.04] ${i === 0 ? "col-span-2" : ""}`}
+        />
+      ))}
+    </div>
+  );
+}
+
+function EmptyState({ icon, message }: { icon: ReactNode; message: string }) {
+  return (
+    <div className="flex flex-col items-center gap-3 px-6 py-24 text-center text-zinc-500">
+      {icon}
+      <p className="text-sm">{message}</p>
+    </div>
+  );
+}

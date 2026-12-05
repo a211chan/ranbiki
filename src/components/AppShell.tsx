@@ -15,7 +15,6 @@ import { TuneChat } from "./TuneChat";
 import { describeProgress, useFetchJob, type FetchOutcome } from "./useFetchJob";
 import { useSessionTracker } from "./useSessionTracker";
 import { useUserState } from "./useUserState";
-import { useViewSwipe } from "./useViewSwipe";
 import { useWatchlist } from "./useWatchlist";
 import { SettingsSheet } from "./SettingsSheet";
 import { WatchlistSheet } from "./WatchlistSheet";
@@ -33,17 +32,17 @@ const NO_CATEGORIES: CategoryDef[] = [];
 
 export function AppShell() {
   const [view, setViewState] = useState<View>("feed");
-  // 画面切り替えの向き（右隣へ = 1）。スライドの向きに使う
+  // 画面切り替えの向き（右隣へ = 1）。スライドの向きに使う。
+  // 画面はドックのタップで切り替える（横スワイプは各画面のタブ切り替えに使う）
   const [direction, setDirection] = useState<1 | -1>(1);
   const setView = useCallback(
-    (next: View, dir?: 1 | -1) => {
+    (next: View) => {
       if (next === view) return;
-      setDirection(dir ?? (VIEW_ORDER.indexOf(next) > VIEW_ORDER.indexOf(view) ? 1 : -1));
+      setDirection(VIEW_ORDER.indexOf(next) > VIEW_ORDER.indexOf(view) ? 1 : -1);
       setViewState(next);
     },
     [view],
   );
-  const swipe = useViewSwipe({ order: VIEW_ORDER, current: view, onChange: setView });
   const [data, setData] = useState<ArticlesFile | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<BannerState>(null);
@@ -185,7 +184,6 @@ export function AppShell() {
   return (
     <CategoryProvider categories={data?.categories ?? NO_CATEGORIES}>
       <div
-        {...swipe}
         className="relative mx-auto min-h-dvh w-full max-w-xl overflow-x-clip px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-32"
       >
         <header className="flex items-end justify-between pb-3">

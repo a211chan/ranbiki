@@ -8,6 +8,8 @@ import { useCategories } from "./CategoryContext";
 import { ArticleCard, cardVariants } from "./ArticleCard";
 import { ArticleSheet } from "./ArticleSheet";
 import { CategoryTabs, type TabKey } from "./CategoryTabs";
+import { SwipeHint, useSwipeHint } from "./SwipeHint";
+import { useTabSwipe } from "./useTabSwipe";
 import type { UserState } from "./useUserState";
 import type { Watchlist } from "./useWatchlist";
 
@@ -20,9 +22,18 @@ interface Props {
   onOpened: (id: string) => void;
 }
 
+/** タブを切り替えた向き（右隣へ = 1）に一覧を少し滑らせる */
 const containerVariants = {
-  hidden: {},
-  show: { transition: { staggerChildren: 0.05, delayChildren: 0.05 } },
+  hidden: (dir: 1 | -1) => ({ x: dir * 32 }),
+  show: {
+    x: 0,
+    transition: {
+      x: { type: "spring" as const, stiffness: 420, damping: 34 },
+      staggerChildren: 0.05,
+      delayChildren: 0.05,
+    },
+  },
+  exit: (dir: 1 | -1) => ({ opacity: 0, x: dir * -32, transition: { duration: 0.12 } }),
 };
 
 /** Bento: 先頭と7件ごとに横長カードを挟んでリズムを作る */
@@ -32,6 +43,7 @@ function isWide(index: number, article: Article): boolean {
 
 export function Feed({ data, error, user, watchlist, onSeen, onOpened }: Props) {
   const [tab, setTab] = useState<TabKey>("all");
+  const [direction, setDirection] = useState<1 | -1>(1);
   const [selected, setSelected] = useState<Article | null>(null);
   // 開いた記事は、タブを切り替えるまで元の場所に残す（開いた瞬間に一覧から消えないように）
   const [sticky, setSticky] = useState<Set<string>>(() => new Set());
@@ -81,10 +93,23 @@ export function Feed({ data, error, user, watchlist, onSeen, onOpened }: Props) 
     return articles.filter((a) => a.category === tab);
   }, [articles, tab, user.saved, user.later]);
 
-  const changeTab = (key: TabKey) => {
+  const changeTab = (key: TabKey, dir?: 1 | -1) => {
+    if (key === tab) return;
+    setDirection(dir ?? (tabs.indexOf(key) > tabs.indexOf(tab) ? 1 : -1));
     setTab(key);
     setSticky(new Set());
   };
+
+  // 左右にスワイプでカテゴリ（タブの並び順）を切り替える。初回だけヒントを出す
+  const hint = useSwipeHint("feed-tab-swipe");
+  const swipe = useTabSwipe({
+    order: tabs,
+    current: tab,
+    onChange: (key, dir) => {
+      changeTab(key, dir);
+      hint.dismiss();
+    },
+  });
 
   const open = (a: Article) => {
     setSelected(a);
@@ -124,7 +149,7 @@ export function Feed({ data, error, user, watchlist, onSeen, onOpened }: Props) 
   const hasTopSections = !!sections && sections.missed.length + sections.later.length > 0;
 
   return (
-    <>
+    <div {...swipe} className="min-h-[70dvh]">
       <div className="sticky top-0 z-20 -mx-4 bg-gradient-to-b from-[#09090D] via-[#09090D]/90 to-transparent px-4 pt-2 pb-4">
         <CategoryTabs
           tabs={tabs}
@@ -133,6 +158,10 @@ export function Feed({ data, error, user, watchlist, onSeen, onOpened }: Props) 
           counts={{ later: user.later.length, saved: user.saved.length }}
         />
       </div>
+
+      <SwipeHint show={hint.show && tabs.length > 1} onClose={hint.dismiss}>
+        左右にスワイプでカテゴリを切り替え
+      </SwipeHint>
 
       {data?.is_dummy && tab !== "saved" && (
         <p className="mb-3 rounded-2xl border border-amber-200/10 bg-amber-200/5 px-4 py-2 text-xs text-amber-100/70">
@@ -164,14 +193,15 @@ export function Feed({ data, error, user, watchlist, onSeen, onOpened }: Props) 
           }
         />
       ) : (
-        <AnimatePresence mode="wait">
+        <AnimatePresence mode="wait" custom={direction}>
           <motion.div
             key={tab}
+            custom={direction}
             className="grid grid-flow-dense grid-cols-2 gap-3"
             variants={containerVariants}
             initial="hidden"
             animate="show"
-            exit={{ opacity: 0, transition: { duration: 0.12 } }}
+            exit="exit"
           >
             {sections ? (
               <>
@@ -212,7 +242,7 @@ export function Feed({ data, error, user, watchlist, onSeen, onOpened }: Props) 
         later={!!selected && user.laterIds.has(selected.id)}
         onToggleLater={(a) => user.toggleLater(a)}
       />
-    </>
+    </div>
   );
 }
 

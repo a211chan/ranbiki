@@ -8,7 +8,10 @@ import { useCategories } from "./CategoryContext";
 import { relativeTime } from "@/lib/format";
 import type { Article } from "@/lib/types";
 import { ArticleSheet } from "./ArticleSheet";
+import { useActiveChipIntoView } from "./CategoryTabs";
+import { SwipeHint, useSwipeHint } from "./SwipeHint";
 import { useSeen } from "./useSeen";
+import { useTabSwipe } from "./useTabSwipe";
 import type { UserState } from "./useUserState";
 import type { Watchlist } from "./useWatchlist";
 
@@ -37,9 +40,18 @@ function dayLabel(iso: string, now = new Date()): string {
   return d.toLocaleDateString("ja-JP", { month: "long", day: "numeric", weekday: "short" });
 }
 
+/** サイトを切り替えた向き（右隣へ = 1）に一覧を少し滑らせる */
 const listVariants = {
-  hidden: {},
-  show: { transition: { staggerChildren: 0.03, delayChildren: 0.03 } },
+  hidden: (dir: 1 | -1) => ({ x: dir * 32 }),
+  show: {
+    x: 0,
+    transition: {
+      x: { type: "spring" as const, stiffness: 420, damping: 34 },
+      staggerChildren: 0.03,
+      delayChildren: 0.03,
+    },
+  },
+  exit: (dir: 1 | -1) => ({ opacity: 0, x: dir * -32, transition: { duration: 0.12 } }),
 };
 const rowVariants = {
   hidden: { opacity: 0, y: 12 },
@@ -53,6 +65,7 @@ const rowVariants = {
  */
 export function Reader({ items, error, user, watchlist, onSeen, onOpened, onManage }: Props) {
   const [site, setSite] = useState<string>(ALL);
+  const [direction, setDirection] = useState<1 | -1>(1);
   const [selected, setSelected] = useState<Article | null>(null);
   // 開いた記事は、条件を切り替えるまで「読みそびれたかも」から消さない
   const [sticky, setSticky] = useState<Set<string>>(() => new Set());
@@ -112,10 +125,34 @@ export function Reader({ items, error, user, watchlist, onSeen, onOpened, onMana
     return out;
   }, [visible, dividerAt]);
 
-  const changeSite = (next: string) => {
+  const chips = useMemo(
+    () => [
+      { key: ALL, label: "すべて" },
+      { key: LATER, label: "あとで" },
+      ...watchlist.sites.map((s) => ({ key: s.feed, label: s.name })),
+    ],
+    [watchlist.sites],
+  );
+  const chipKeys = useMemo(() => chips.map((c) => c.key), [chips]);
+
+  const changeSite = (next: string, dir?: 1 | -1) => {
+    if (next === site) return;
+    setDirection(dir ?? (chipKeys.indexOf(next) > chipKeys.indexOf(site) ? 1 : -1));
     setSite(next);
     setSticky(new Set());
   };
+
+  // 左右にスワイプでサイト（チップの並び順）を切り替える。初回だけヒントを出す
+  const hint = useSwipeHint("reader-tab-swipe");
+  const swipe = useTabSwipe({
+    order: chipKeys,
+    current: site,
+    onChange: (key, dir) => {
+      changeSite(key, dir);
+      hint.dismiss();
+    },
+  });
+  const navRef = useActiveChipIntoView(site);
 
   const open = (a: Article) => {
     setSelected(a);
@@ -151,12 +188,6 @@ export function Reader({ items, error, user, watchlist, onSeen, onOpened, onMana
     );
   }
 
-  const chips = [
-    { key: ALL, label: "すべて" },
-    { key: LATER, label: "あとで" },
-    ...watchlist.sites.map((s) => ({ key: s.feed, label: s.name })),
-  ];
-
   const row = (a: Article, again = false) => (
     <ReaderRow
       key={a.id}
@@ -170,9 +201,9 @@ export function Reader({ items, error, user, watchlist, onSeen, onOpened, onMana
   );
 
   return (
-    <>
+    <div {...swipe} className="min-h-[70dvh]">
       <div className="sticky top-0 z-20 -mx-4 bg-gradient-to-b from-[#09090D] via-[#09090D]/90 to-transparent px-4 pt-2 pb-3">
-        <nav aria-label="サイト" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+        <nav ref={navRef} aria-label="サイト" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
           {chips.map((c) => {
             const active = c.key === site;
             return (
@@ -181,6 +212,7 @@ export function Reader({ items, error, user, watchlist, onSeen, onOpened, onMana
                 type="button"
                 onClick={() => changeSite(c.key)}
                 aria-pressed={active}
+                data-active={active || undefined}
                 className={`relative flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition-colors ${
                   active ? "text-zinc-950" : "text-zinc-400 hover:text-zinc-200"
                 }`}
@@ -200,6 +232,10 @@ export function Reader({ items, error, user, watchlist, onSeen, onOpened, onMana
         </nav>
       </div>
 
+      <SwipeHint show={hint.show && chips.length > 1} onClose={hint.dismiss}>
+        左右にスワイプでサイトを切り替え
+      </SwipeHint>
+
       {error ? (
         <p className="py-24 text-center text-sm text-zinc-500">{error}</p>
       ) : items === null ? (
@@ -215,8 +251,15 @@ export function Reader({ items, error, user, watchlist, onSeen, onOpened, onMana
             : "まだ記事がありません。次回の取得で反映されます。"}
         </p>
       ) : (
-        <AnimatePresence mode="wait">
-          <motion.div key={site} variants={listVariants} initial="hidden" animate="show">
+        <AnimatePresence mode="wait" custom={direction}>
+          <motion.div
+            key={site}
+            custom={direction}
+            variants={listVariants}
+            initial="hidden"
+            animate="show"
+            exit="exit"
+          >
             {resurfaced.length > 0 && (
               <section className="mb-6">
                 <motion.h2
@@ -271,7 +314,7 @@ export function Reader({ items, error, user, watchlist, onSeen, onOpened, onMana
         later={!!selected && user.laterIds.has(selected.id)}
         onToggleLater={(a) => user.toggleLater(a)}
       />
-    </>
+    </div>
   );
 }
 

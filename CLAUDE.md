@@ -28,6 +28,7 @@
   - `/data/push_state.json` : まとめ通知を送った日（`notify.py` が書く・Git管理外）
   - `/scripts/fetch_news.py` : RSS取得・Gemini要約バッチ処理
   - `/scripts/notify.py` : 通知の送信（`pywebpush`）。`schedule.py` から更新の完了時と15分ごとの確認時（まとめ）に呼ばれる
+  - `/scripts/publish_public.sh` : 開発用（Private）の main を公開用（Public）へ1コミットだけのPRで反映する（5章）
   - `/scripts/categories.py` : カテゴリ定義の読み込み（`fetch_news.py` / `behavior.py` から使用）
   - `/scripts/behavior.py` : 行動履歴からのスコア補正（`fetch_news.py` から使用）
   - `/scripts/schedule.py` : 1日3回の自動更新。閲覧時刻からAIが更新時刻を決め、launchd から15分ごとに呼ばれる
@@ -45,3 +46,10 @@
 - `GEMINI_API_KEY` 未設定でもダミーの `/data/articles.sample.json` で即座にUI確認ができること。
 - 認証画面、RDBMS、外部クラウドストレージへの依存は追加しないこと。
 - 実装変更後は `npm run build` または型チェックを通し、ビルドエラーがないことを確認すること。
+
+## 5. リポジトリ運用（開発は Private、公開は結果だけ）
+- **開発用:** `a211chan/ranbiki-private`（Private）。イシュー・ブランチ・PR・CI・レビューはすべてこちらで行う。
+- **公開用:** `a211chan/ranbiki`（Public）。**ここで開発のブランチやPRを作らない。** 検討の経緯（PR の議論・途中のコミット・セッションのURL）は公開しない。
+- **反映の手順:** Private の PR を main にマージしたら、Private のクローンの main で `scripts/publish_public.sh "<見出し>"` を実行する（先に `DRY_RUN=1` で差分を確認できる）。Public に `publish/<日時>` ブランチと、1コミット・説明1行の PR ができるので、CI が通ったら Squash and merge してブランチを消す。
+- **Public のコミット:** 作者は `a211chan <156017917+a211chan@users.noreply.github.com>`。メッセージは見出し1行（必要なら短い補足）だけで、検討メモ・セッションのURL・Co-Authored-By などは入れない（スクリプトがこの形で作る）。
+- **2つのリポジトリのファイルは常に同じにする。** Public だけに変更を入れない。個人のデータ（`data/` の Git管理外ファイル・`.env*`）はどちらにもコミットしない（スクリプトも検出したら止まる）。

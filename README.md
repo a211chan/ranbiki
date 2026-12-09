@@ -282,6 +282,28 @@ npm run service:uninstall  # 停止・登録解除
   予定の40分前以降に手動で取得していれば、その回は済んだことにする。
 - LaunchAgent はユーザーのログイン中のみ動く。無人運用する場合は Mac mini の自動ログインを有効にしておく。
 
+## 通知（欲しい人だけ）
+
+設定（右上の歯車）の「通知（この端末）」で、通知を受け取りたい端末だけが登録する。登録しなければ何も届かない。
+端末ごとに、受け取るものを次の4つから選ぶ（回数は選んだ数で決まり、1日最大4回）。
+
+| 種類 | 届くタイミング | 内容 |
+| --- | --- | --- |
+| 朝・昼・夜 | その回の自動更新が終わったとき | 新着の件数と注目の見出し2件。失敗したときも知らせる |
+| 今日のまとめ | 選んだ時刻（6:00〜23:30、30分刻み。既定は21:00） | その日の更新回数・新着の件数と、未読の注目記事3件 |
+
+- はじめてオンにした端末は「今日のまとめ」だけがオン。手動の「今すぐ取得」では通知しない。
+- 仕組みは Web Push。Mac mini の `scripts/notify.py` が、Google（Android）や Apple（iPhone）のプッシュサービスへ送る。
+  Mac mini からは外向きに送るだけなので、Tailscale のままで使える（外部への公開は不要）。通知を受け取るだけならスマホは Tailscale につながっていなくてよい。
+  通知の中身は暗号化され、プッシュサービスからは読めない。
+- **iPhone・iPad**: iOS 16.4 以降で、Safari の共有ボタンから「ホーム画面に追加」したアプリから設定する（Safari のタブでは使えない）。
+- **Android**: Chrome で HTTPS で開いていれば、そのまま使える。
+- 送信には `pywebpush`（`requirements.txt`）が必要。導入済みの環境では `.venv/bin/pip install -r requirements.txt` を実行し直す。
+- 送り元を証明する鍵（VAPID鍵）は、通知を初めてオンにしたときに `data/push_keys.json`（Git管理外・パーミッション 600）に作られる。
+  この鍵を作り直すと、登録済みの端末はオンにし直しが必要になる。
+- プッシュサービスへ伝える連絡先は、既定では `https://a211chan.github.io`。自分のものにするときは `.env.local` に
+  `RANBIKI_PUSH_CONTACT=mailto:you@example.com` を書く。
+
 ## API
 
 | Method | Path | 内容 |
@@ -297,6 +319,7 @@ npm run service:uninstall  # 停止・登録解除
 | GET | `/api/settings` | 設定画面用の状態（AIの設定有無・自動更新の計画と実行結果・データ件数・取得ログ）。キーは含まない |
 | POST | `/api/settings/gemini` | `{ action: "test", model? }` 接続テスト / `{ action: "save", key?, model? }` 確認して保存 |
 | POST | `/api/settings/schedule` | 自動更新の時刻を決め直す |
+| POST | `/api/push` | 通知。`{ action: "status", endpoint? }` / `{ action: "save", subscription, prefs, label? }` / `{ action: "remove", endpoint }` / `{ action: "test", endpoint }` |
 | GET | `/api/health` | 接続確認（Service Worker はキャッシュしない） |
 
 ## ライセンス

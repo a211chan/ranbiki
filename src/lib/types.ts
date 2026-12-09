@@ -185,6 +185,30 @@ export interface ScheduleRun {
   result: "ok" | "error" | "busy" | "skipped";
   exit_code?: number;
   note?: string;
+  /** 今回はじめて出た記事の数 */
+  new?: number;
+}
+
+/** 端末ごとの通知の設定（data/push_subscriptions.json） */
+export interface NotifyPrefs {
+  /** 朝・昼・夜の自動更新が終わったとき */
+  morning: boolean;
+  noon: boolean;
+  evening: boolean;
+  /** 1日1回の「今日のまとめ」 */
+  digest: boolean;
+  /** まとめを送る時刻（HH:MM、Mac mini のローカル時刻・15分単位） */
+  digestTime: string;
+}
+
+/** /api/push のレスポンス */
+export interface PushStatus {
+  /** VAPID 公開鍵（base64url） */
+  publicKey: string;
+  /** 通知を受け取る端末の数 */
+  devices: number;
+  /** 問い合わせた端末の設定（未登録なら null） */
+  prefs: NotifyPrefs | null;
 }
 
 /** /api/settings のレスポンス。APIキーそのものは決して含めない */

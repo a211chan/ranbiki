@@ -1,6 +1,6 @@
 // Ranbiki service worker: アプリシェルはキャッシュ優先、記事などのAPIはネットワーク優先（届かなければ前回分）
 // キャッシュで代わりに返したときは x-ranbiki-offline ヘッダーを付け、画面に「接続できません」を出させる
-const VERSION = "ranbiki-v3";
+const VERSION = "ranbiki-v4";
 const SHELL = ["/", "/manifest.json", "/ranbiki.svg", "/icons/192", "/icons/512"];
 
 self.addEventListener("install", (event) => {
@@ -70,4 +70,38 @@ self.addEventListener("fetch", (event) => {
   } else if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/")) {
     event.respondWith(staleWhileRevalidate(request));
   }
+});
+
+// ------------------------------------------------------------------ 通知（Web Push）
+// Mac mini の notify.py が送る { title, body, tag, url }。iOS では表示しないと購読が取り消されるので、必ず表示する
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { body: event.data ? event.data.text() : "" };
+  }
+  const title = data.title || "Ranbiki";
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: data.body || "",
+      tag: data.tag || "ranbiki",
+      icon: "/icons/192",
+      lang: "ja",
+      data: { url: data.url || "/" },
+    }),
+  );
+});
+
+// 通知をタップしたら、開いている画面があればそれを前に出し、無ければ開く
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = new URL((event.notification.data && event.notification.data.url) || "/", self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      const open = list.find((c) => new URL(c.url).origin === self.location.origin);
+      if (open) return open.focus();
+      return self.clients.openWindow(target);
+    }),
+  );
 });

@@ -7,7 +7,7 @@
 
 ## 2. 技術スタックとディレクトリ構成
 - **Frontend:** Next.js (App Router), TypeScript, Tailwind CSS, Framer Motion, Lucide React
-- **Backend / Batch:** Python 3.11+, `feedparser`, `google-genai` (Gemini API)
+- **Backend / Batch:** Python 3.11+, `feedparser`, `google-genai` (Gemini API), `pywebpush`（通知）
 - **ディレクトリ構成（フラット維持）:**
   - `/data/preferences.md` : ユーザーの興味・関心プロファイル（単一ファイル上書き更新方式・最大500文字目安・Git管理外）
   - `/data/preferences.sample.md` : 関心プロファイルのひな形（`preferences.md` が無いときに使用）
@@ -23,7 +23,11 @@
   - `/data/summaries.json` : 候補になった全記事の要約・採点のキャッシュ（7日分。嗜好プロファイル・モデル・採点の指示が変わると作り直す・Git管理外）
   - `/data/exposure.json` : 配信済み記事のカテゴリ／配信元の記録。行動補正の分母（バッチが自動生成・Git管理外）
   - `/data/schedule.json` : 自動更新（朝・昼・夜）の時刻の計画と実行結果（`schedule.py` が自動生成・Git管理外）
+  - `/data/push_keys.json` : 通知（Web Push）の送り元を証明する VAPID 鍵（通知を初めてオンにしたときにアプリが作る・パーミッション 600・Git管理外）
+  - `/data/push_subscriptions.json` : 通知を受け取る端末と、端末ごとの設定（朝・昼・夜・まとめと、まとめの時刻）（アプリが書く・Git管理外）
+  - `/data/push_state.json` : まとめ通知を送った日（`notify.py` が書く・Git管理外）
   - `/scripts/fetch_news.py` : RSS取得・Gemini要約バッチ処理
+  - `/scripts/notify.py` : 通知の送信（`pywebpush`）。`schedule.py` から更新の完了時と15分ごとの確認時（まとめ）に呼ばれる
   - `/scripts/categories.py` : カテゴリ定義の読み込み（`fetch_news.py` / `behavior.py` から使用）
   - `/scripts/behavior.py` : 行動履歴からのスコア補正（`fetch_news.py` から使用）
   - `/scripts/schedule.py` : 1日3回の自動更新。閲覧時刻からAIが更新時刻を決め、launchd から15分ごとに呼ばれる
@@ -35,7 +39,7 @@
 - **一覧レイアウト:** Androidスマホの縦画面（片手操作）に最適化された2カラム（2列）Bentoグリッド。カード右下にはカテゴリを表す大きな半透明アイコン（透かし）を配置する。
 - **アニメーション:** Framer Motionを使用し、①ピル型カテゴリタブの `layoutId` スライド遷移、②記事カードのスタガー（順次）出現、③カードタップ時の記事詳細ボトムシート/モーダルの滑らかな展開アニメーションを実装する。
 - **下部ナビ＆AIチャット:** 画面下部にガラスモーフィズム調のフローティングドックを配置し、「フィード（記事一覧）」「フォロー（フォロー中のサイトのRSSリーダー）」「AI嗜好チューニング（チャット入力UI）」を切り替えられるようにする。3画面の切り替えはドックのタップで行い、一覧の横スワイプはフィードのカテゴリ（フォロー画面ではサイト）の切り替えに使う。
-- **設定:** ヘッダー右上の歯車から、APIキーの入力・接続テスト・モデル選択、自動更新の状況確認、データ件数・ログの確認ができる。
+- **設定:** ヘッダー右上の歯車から、APIキーの入力・接続テスト・モデル選択、自動更新の状況確認、通知（欲しい端末だけ・朝／昼／夜／まとめを選択）、データ件数・ログの確認ができる。
 
 ## 4. 開発ルール・検証手順
 - `GEMINI_API_KEY` 未設定でもダミーの `/data/articles.sample.json` で即座にUI確認ができること。

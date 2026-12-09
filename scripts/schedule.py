@@ -33,6 +33,7 @@ RUNNER = ROOT / "scripts" / "run_fetch.sh"
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fetch_news import DEFAULT_MODEL, load_env  # noqa: E402
+import notify  # noqa: E402
 
 # 時間帯（開始時, 終了時）。この範囲で更新時刻を決める
 WINDOWS = {
@@ -282,6 +283,13 @@ def last_generated_at() -> datetime | None:
         return None
 
 
+def article_ids() -> set[str]:
+    data = load_json(ARTICLES_FILE, {})
+    if not isinstance(data, dict) or data.get("is_dummy"):
+        return set()
+    return {str(a["id"]) for a in data.get("articles") or [] if isinstance(a, dict) and a.get("id")}
+
+
 def slot_time(day: datetime, hm: str) -> datetime:
     h, m = parse_hm(hm) or (0, 0)
     return day.replace(hour=h, minute=m, second=0, microsecond=0)
@@ -340,8 +348,10 @@ def tick() -> int:
 
     print(f"[schedule] {WINDOWS[slot['name']]['label']}の更新（{slot['time']}）を開始します", flush=True)
     started = now_local()
+    before = article_ids()
     # 予定時刻の前に済ませればよいので、半額の Flex 枠で送る（混雑時は fetch_news.py が通常の枠に切り替える）
     code = subprocess.call(["/bin/bash", str(RUNNER), "--flex"], cwd=ROOT)
+    new_ids = sorted(article_ids() - before) if code == 0 else []
     # 取得中に別の処理が schedule.json を書き換えている可能性があるので読み直す
     sched = load_json(SCHEDULE_FILE, sched)
     runs = sched.setdefault("runs", {})
@@ -350,11 +360,18 @@ def tick() -> int:
         "finished_at": now_local().isoformat(timespec="seconds"),
         "result": "ok" if code == 0 else ("busy" if code == EXIT_LOCKED else "error"),
         "exit_code": code,
+        # 今回はじめて出た記事（通知と「今日のまとめ」に使う）
+        "new": len(new_ids),
+        "new_ids": new_ids[:200],
     }
     if code == EXIT_LOCKED:
         # 手動の取得が走っていた。その回は済んだものとして扱う
         runs[today][slot["name"]]["note"] = "手動の取得と重なったため、そちらを利用"
     save_schedule(sched)
+    try:
+        notify.notify_slot(slot["name"], runs[today][slot["name"]]["result"], new_ids)
+    except Exception as e:  # noqa: BLE001 通知の失敗で自動更新を失敗扱いにしない
+        print(f"[notify] 通知を送れませんでした: {e}", flush=True)
     return 0 if code in (0, EXIT_LOCKED) else code
 
 
@@ -364,7 +381,12 @@ def main() -> int:
     ap.add_argument("--force", action="store_true", help="plan: 今日すでに決めていても決め直す")
     args = ap.parse_args()
     if args.command == "tick":
-        return tick()
+        code = tick()
+        try:
+            notify.digest_tick()
+        except Exception as e:  # noqa: BLE001
+            print(f"[notify] まとめ通知を送れませんでした: {e}", flush=True)
+        return code
     if args.command == "plan":
         plan(force=args.force)
         return 0

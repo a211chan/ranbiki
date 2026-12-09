@@ -2,6 +2,7 @@
 
 import {
   AlertTriangle,
+  Bell,
   CheckCircle2,
   ChevronDown,
   CircleDashed,
@@ -20,6 +21,7 @@ import { relativeTime } from "@/lib/format";
 import type { GeminiTestResult, ScheduleRun, ScheduleSlot, SettingsStatus } from "@/lib/types";
 import { BottomSheet } from "./BottomSheet";
 import { apiFetch, useOffline } from "./connection";
+import { NotifySettings } from "./NotifySettings";
 
 interface Props {
   open: boolean;
@@ -88,6 +90,9 @@ export function SettingsSheet({ open, onClose, onFetchNow, fetchRunning, onManag
             onFetchNow={onFetchNow}
             fetchRunning={fetchRunning}
           />
+          <Section title="通知（この端末）" icon={<Bell className="size-3.5" />}>
+            <NotifySettings slots={status.schedule.slots} />
+          </Section>
           <DataSection status={status} onManageFollows={onManageFollows} />
           <LogSection lines={status.fetchLog} />
           <AppSection status={status} />

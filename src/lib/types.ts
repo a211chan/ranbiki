@@ -19,9 +19,13 @@ export interface Article {
   url: string;
   source: string;
   published: string;
+  /** 初めて取得した時刻。鮮度は公開日時とこれの古い方から数える */
+  first_seen?: string;
   category: Category;
   summary: string;
   score: number;
+  /** 並び順に使う値（score × 鮮度。古い記事ほど小さい） */
+  rank?: number;
   reason?: string;
   /** Gemini が付けた関心度（行動補正前） */
   ai_score?: number;
@@ -149,6 +153,81 @@ export interface FetchStatus {
   articlesGeneratedAt?: string | null;
 }
 
+/** 購読フィードの追加元。file は feeds.txt に手で書いた行（ひな形の行を含む） */
+export type FeedOrigin = "tune" | "manual" | "agent" | "file";
+
+/** 購読フィード一覧（GET /api/feeds）の1件 */
+export interface FeedEntry {
+  url: string;
+  /** 表示名（追加時のコメント → 取得済み記事の配信元名 → ドメインの順） */
+  name: string;
+  host: string;
+  origin: FeedOrigin;
+  /** いまのフィード画面（articles.json）に出ている、このフィードの記事数 */
+  candidates: number;
+}
+
+export interface FeedsResponse {
+  entries: FeedEntry[];
+  max: number;
+  /** feeds.txt が無く、ひな形を表示している */
+  usingSample: boolean;
+}
+
+/** 外部AIからの提案の出どころ。import は本人が貼り付けた返答、agent はトークン付きAPI（agent はトークンの名前） */
+export type ProposalOrigin = { kind: "import" } | { kind: "agent"; agent: string };
+
+type ProposalStatus = "pending" | "accepted" | "rejected" | "expired";
+
+/** 外部AIが提案した購読フィード（data/feed_proposals.json）。アプリで承認するまで追加しない */
+export interface FeedProposal {
+  /** 古い記録には無い（無ければフィードの提案） */
+  type?: "feed";
+  id: string;
+  /** 提案されたURL（サイトかフィード） */
+  url: string;
+  /** 受付時に確かめたフィードのURL */
+  feed: string;
+  name: string;
+  reason: string;
+  /** 受付時の最新記事タイトル（最大3件。承認の判断材料） */
+  latest: string[];
+  origin: ProposalOrigin;
+  status: ProposalStatus;
+  /** 承認したときの追加先 */
+  decided_to?: "feed" | "follow";
+  error?: string;
+  created_at: string;
+  decided_at?: string;
+}
+
+/**
+ * 外部AIが提案した嗜好プロファイルの改善案（全文）。承認したときだけ preferences.md を置き換える
+ */
+export interface PreferencesProposal {
+  type: "preferences";
+  id: string;
+  /** 提案されたプロファイル全文 */
+  text: string;
+  /** 受付時点のプロファイル（提案のあとで変わったかを見分ける） */
+  base: string;
+  reason: string;
+  origin: ProposalOrigin;
+  status: ProposalStatus;
+  /** 反映する直前のプロファイル（「元に戻す」に使う） */
+  previous?: string;
+  /** 反映した本文（承認時に手直ししたらその内容） */
+  applied?: string;
+  /** 反映を取り消した */
+  reverted?: boolean;
+  created_at: string;
+  decided_at?: string;
+}
+
+export type Proposal = FeedProposal | PreferencesProposal;
+
+export const isFeedProposal = (p: Proposal): p is FeedProposal => p.type !== "preferences";
+
 /** チューニングでAIが提案した購読フィード（サーバーで実在を確かめたものだけ） */
 export interface FeedSuggestion {
   /** 確かめたフィードのURL */
@@ -159,6 +238,17 @@ export interface FeedSuggestion {
   category?: CategoryDef;
   /** category がまだ無く、このフィードを追加したときに作る */
   categoryIsNew?: boolean;
+  /** 画面で追加した結果（会話を保存して開き直しても、追加済みと分かるように残す） */
+  added?: { to: "feed" | "follow"; categoryAdded: boolean };
+}
+
+/** AIが挙げたが、カードにしなかった提案と、その理由 */
+export interface RejectedSuggestion {
+  name: string;
+  /** AIが挙げたURL（確かめられなかったので、そのまま） */
+  url: string;
+  /** 画面に出す短い理由 */
+  reason: string;
 }
 
 export interface TuneResponse {
@@ -167,6 +257,8 @@ export interface TuneResponse {
   offline: boolean;
   /** 関心に合う記事が候補に少ないときの購読フィードの提案 */
   suggestions?: FeedSuggestion[];
+  /** AIが挙げたが、フィードを確認できなかった・購読済みだった提案 */
+  rejected?: RejectedSuggestion[];
   /** カテゴリを変えたとき（表示名） */
   categoryChange?: { added: string[]; removed: string[]; renamed: string[] };
 }

@@ -1,11 +1,25 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, ChevronDown, Eye, LayoutGrid, Loader2, Rss, SendHorizontal, Sparkles } from "lucide-react";
+import {
+  AlertTriangle,
+  Check,
+  ChevronDown,
+  Eye,
+  LayoutGrid,
+  Loader2,
+  Rss,
+  SendHorizontal,
+  Sparkles,
+} from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { rgba, toMeta } from "@/lib/categories";
-import type { ChatMessage, FeedSuggestion, TuneResponse } from "@/lib/types";
+import { PREFERENCES_LIMIT } from "@/lib/limits";
+import type { FeedSuggestion, RejectedSuggestion, TuneResponse } from "@/lib/types";
 import { apiFetch } from "./connection";
+import type { TuneSession } from "./useTuneSession";
+import { PreferencesProposals } from "./PreferencesProposals";
+import type { Proposals } from "./useProposals";
 
 const SUGGESTIONS = [
   "最近はローカルLLMに興味がある",
@@ -13,85 +27,73 @@ const SUGGESTIONS = [
   "映像配信の障害事例をもっと読みたい",
 ];
 
-const SOFT_LIMIT = 500;
-
-/** 画面上の発言。AIの返答には購読フィードの提案が付くことがある */
-type Message = ChatMessage & { suggestions?: FeedSuggestion[]; categoryChange?: TuneResponse["categoryChange"] };
+const SOFT_LIMIT = PREFERENCES_LIMIT;
 
 export function TuneChat({
+  session,
   onFollowsChanged,
   onCategoriesChanged,
+  feedCount,
+  proposalCount = 0,
+  proposals,
+  onFeedsChanged,
+  onManageFeeds,
 }: {
+  /** 会話（AppShell で持ち、画面を離れても続く） */
+  session: TuneSession;
   onFollowsChanged?: () => void;
+  /** 購読フィードの件数（読み込み前は null） */
+  feedCount?: number | null;
+  /** 外部AIからの保留中の提案の数 */
+  proposalCount?: number;
+  /** 外部AIからの提案（プロファイル改善案のカードに使う） */
+  proposals?: Proposals;
+  /** 提案カードから購読フィードに追加した */
+  onFeedsChanged?: () => void;
+  /** 購読フィードの一覧シートを開く */
+  onManageFeeds?: () => void;
   /** カテゴリが変わった（記事を振り分け直す取得を始める） */
   onCategoriesChanged?: () => void;
 }) {
-  const [messages, setMessages] = useState<Message[]>([]);
+  const { messages, sending, prefs, offline, markAdded } = session;
   const [input, setInput] = useState("");
-  const [sending, setSending] = useState(false);
-  const [prefs, setPrefs] = useState<string>("");
   const [showPrefs, setShowPrefs] = useState(false);
-  const [offline, setOffline] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    apiFetch("/api/preferences")
-      .then((r) => r.json())
-      .then((j: { preferences: string }) => setPrefs(j.preferences))
-      .catch(() => {});
-  }, []);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages, sending]);
 
-  async function send(text: string) {
-    const message = text.trim();
-    if (!message || sending) return;
-    const history: ChatMessage[] = messages
-      .filter((m) => !m.content.startsWith("⚠️"))
-      .map(({ role, content }) => ({ role, content }));
-    setMessages([...messages, { role: "user", content: message }]);
+  function send(text: string) {
+    if (!text.trim() || sending) return;
     setInput("");
-    setSending(true);
-    try {
-      const res = await apiFetch("/api/tune", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message, history }),
-      });
-      // サーバー再起動中などは JSON 以外（HTML のエラーページ）が返ることがある
-      const json = (await res.json().catch(() => ({}))) as Partial<TuneResponse> & { error?: string };
-      if (!res.ok || !json.preferences) throw new Error(json.error ?? `サーバーに接続できませんでした（HTTP ${res.status}）`);
-      setPrefs(json.preferences);
-      setOffline(!!json.offline);
-      setMessages((m) => [
-        ...m,
-        {
-          role: "assistant",
-          content: json.reply ?? "",
-          suggestions: json.suggestions?.length ? json.suggestions : undefined,
-          categoryChange: json.categoryChange,
-        },
-      ]);
-      if (json.categoryChange) onCategoriesChanged?.();
-    } catch (e) {
-      setMessages((m) => [
-        ...m,
-        { role: "assistant", content: `⚠️ ${e instanceof Error ? e.message : "送信に失敗しました"}` },
-      ]);
-    } finally {
-      setSending(false);
-    }
+    void session.send(text);
   }
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    void send(input);
+    send(input);
   }
 
   return (
     <div className="flex min-h-[calc(100dvh-12rem)] flex-col">
+      {onManageFeeds && (
+        <div className="mb-3 flex justify-end">
+          <button
+            type="button"
+            onClick={onManageFeeds}
+            className="flex items-center gap-1.5 rounded-full border border-sky-300/15 bg-sky-300/[0.06] px-3.5 py-1.5 text-xs text-sky-100 transition-colors hover:bg-sky-300/10"
+          >
+            <Rss className="size-3.5 text-sky-300" />
+            購読中 {feedCount ?? "…"}件
+            {proposalCount > 0 && (
+              <span className="rounded-full bg-amber-300/90 px-1.5 text-[10px] font-semibold text-zinc-950">
+                提案 {proposalCount}
+              </span>
+            )}
+          </button>
+        </div>
+      )}
       {/* 現在のプロファイル */}
       <section className="rounded-3xl border border-violet-300/15 bg-gradient-to-br from-violet-300/10 to-sky-300/5 backdrop-blur-xl">
         <button
@@ -127,6 +129,9 @@ export function TuneChat({
           )}
         </AnimatePresence>
       </section>
+      {proposals && (
+        <PreferencesProposals proposals={proposals} current={prefs} onChanged={() => void session.reloadPrefs()} />
+      )}
 
       {/* 会話 */}
       <div className="flex flex-1 flex-col gap-3 py-5">
@@ -142,7 +147,7 @@ export function TuneChat({
                 <button
                   key={s}
                   type="button"
-                  onClick={() => void send(s)}
+                  onClick={() => send(s)}
                   className="rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-2 text-xs text-zinc-300 transition-colors hover:bg-white/[0.08]"
                 >
                   {s}
@@ -175,10 +180,15 @@ export function TuneChat({
                 <SuggestionCard
                   key={s.feed}
                   suggestion={s}
+                  onAdded={(added) => {
+                    markAdded(i, s.feed, added);
+                    if (added.to === "feed") onFeedsChanged?.();
+                  }}
                   onFollowed={onFollowsChanged}
                   onCategoryAdded={onCategoriesChanged}
                 />
               ))}
+              {m.rejected && <RejectedNote rejected={m.rejected} onManageFeeds={onManageFeeds} />}
             </motion.div>
           ))}
         </AnimatePresence>
@@ -204,7 +214,7 @@ export function TuneChat({
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
-              void send(input);
+              send(input);
             }
           }}
           rows={1}
@@ -227,19 +237,18 @@ export function TuneChat({
   );
 }
 
-type AddState =
-  | { status: "idle" }
-  | { status: "busy"; to: "feed" | "follow" }
-  | { status: "done"; to: "feed" | "follow"; categoryAdded: boolean }
-  | { status: "error"; message: string };
+type AddState = { status: "idle" } | { status: "busy"; to: "feed" | "follow" } | { status: "error"; message: string };
 
 /** AIが提案した購読フィード。追加するかはユーザーが選ぶ。まだ無いカテゴリは追加したときに一緒に作る */
 function SuggestionCard({
   suggestion,
+  onAdded,
   onFollowed,
   onCategoryAdded,
 }: {
   suggestion: FeedSuggestion;
+  /** 追加できた（会話に記録して、画面を移っても追加済みのまま出す） */
+  onAdded: (added: NonNullable<FeedSuggestion["added"]>) => void;
   onFollowed?: () => void;
   /** 新しいカテゴリを作った（記事を振り分け直す取得を始める） */
   onCategoryAdded?: () => void;
@@ -267,7 +276,8 @@ function SuggestionCard({
       const json = (await res.json().catch(() => ({}))) as { error?: string; categoryAdded?: boolean };
       if (!res.ok) throw new Error(json.error ?? `追加できませんでした（HTTP ${res.status}）`);
       const categoryAdded = !!json.categoryAdded;
-      setState({ status: "done", to, categoryAdded });
+      setState({ status: "idle" });
+      onAdded({ to, categoryAdded });
       if (to === "follow") onFollowed?.();
       if (categoryAdded) onCategoryAdded?.();
     } catch (e) {
@@ -276,6 +286,7 @@ function SuggestionCard({
   }
 
   const busy = state.status === "busy";
+  const done = suggestion.added;
   return (
     <div className="rounded-3xl border border-sky-300/15 bg-sky-300/[0.06] px-4 py-3">
       <div className="flex items-center gap-2">
@@ -285,12 +296,12 @@ function SuggestionCard({
       </div>
       {suggestion.reason && <p className="mt-1 text-xs leading-relaxed text-zinc-400">{suggestion.reason}</p>}
       {suggestion.category && <CategoryChip suggestion={suggestion} />}
-      {state.status === "done" ? (
+      {done ? (
         <p className="mt-2.5 flex items-start gap-1.5 text-xs leading-relaxed text-emerald-300">
           <Check className="mt-0.5 size-3.5 shrink-0" />
-          {state.categoryAdded
-            ? `${state.to === "feed" ? "フィードに追加" : "フォロー"}し、カテゴリ「${suggestion.category?.label}」を作りました。記事を取得し直しています`
-            : state.to === "feed"
+          {done.categoryAdded
+            ? `${done.to === "feed" ? "フィードに追加" : "フォロー"}し、カテゴリ「${suggestion.category?.label}」を作りました。記事を取得し直しています`
+            : done.to === "feed"
               ? "フィードに追加しました。次回の取得から候補に入ります"
               : "フォローしました。次回の取得からフォロー画面に出ます"}
         </p>
@@ -361,4 +372,48 @@ function CategoryChangeNote({ change }: { change: NonNullable<TuneResponse["cate
       </span>
     </div>
   );
+}
+
+/** AIが挙げたが、カードにできなかった提案。黙って消さずに理由を見せる */
+function RejectedNote({
+  rejected,
+  onManageFeeds,
+}: {
+  rejected: RejectedSuggestion[];
+  /** 一覧シートを開いて、URLを直接入れてもらう */
+  onManageFeeds?: () => void;
+}) {
+  return (
+    <div className="flex items-start gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-[11px] leading-relaxed text-zinc-400">
+      <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-amber-300/80" />
+      <div className="min-w-0">
+        <p className="text-zinc-300">カードにできなかった提案</p>
+        <ul className="mt-1 space-y-0.5">
+          {rejected.map((r, i) => (
+            <li key={`${r.url}-${i}`} className="break-words">
+              {r.name || hostOf(r.url)}（{hostOf(r.url)}）: {r.reason}
+            </li>
+          ))}
+        </ul>
+        {onManageFeeds && (
+          <button
+            type="button"
+            onClick={onManageFeeds}
+            className="mt-1.5 flex items-center gap-1 text-sky-200 underline-offset-2 hover:underline"
+          >
+            <Rss className="size-3" />
+            URLを直接入れて追加する
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(/^https?:\/\//i.test(url) ? url : `https://${url}`).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
 }

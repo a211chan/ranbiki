@@ -14,10 +14,14 @@ import { CategoryProvider } from "./CategoryContext";
 import { TuneChat } from "./TuneChat";
 import { describeProgress, useFetchJob, type FetchOutcome } from "./useFetchJob";
 import { useSessionTracker } from "./useSessionTracker";
+import { useTuneSession } from "./useTuneSession";
 import { useUserState } from "./useUserState";
 import { useWatchlist } from "./useWatchlist";
 import { SettingsSheet } from "./SettingsSheet";
 import { WatchlistSheet } from "./WatchlistSheet";
+import { FeedsSheet } from "./FeedsSheet";
+import { useFeeds } from "./useFeeds";
+import { useProposals } from "./useProposals";
 import { apiFetch, checkConnection, onReconnect, useOffline } from "./connection";
 
 const VIEW_ORDER: readonly View[] = ["feed", "reader", "tune"];
@@ -48,10 +52,13 @@ export function AppShell() {
   const [result, setResult] = useState<BannerState>(null);
   const user = useUserState();
   const watchlist = useWatchlist();
+  const feeds = useFeeds();
+  const proposals = useProposals();
   // しばらく離れて戻ったら閲覧をやり直し、記事の見え方（保留・見送りなど）を取り直す
   const tracker = useSessionTracker(user.refresh);
   const onSeen = tracker.markSeen;
   const [watchOpen, setWatchOpen] = useState(false);
+  const [feedsOpen, setFeedsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   const [readerItems, setReaderItems] = useState<Article[] | null>(null);
@@ -157,6 +164,13 @@ export function AppShell() {
     setResult(null);
     void job.start();
   };
+
+  // 新しいカテゴリで記事を振り分け直す（実行中なら次回の取得で反映）
+  const refetchForCategories = () => {
+    if (!job.running) startFetch();
+  };
+  // チューニングの会話は画面を離れても続ける（返答待ちの間に移っても、返答と提案カードを残す）
+  const tune = useTuneSession({ active: view === "tune", onCategoriesChanged: refetchForCategories });
 
   const banner: BannerState = job.running
     ? { kind: "running", text: describeProgress(job.status?.message ?? "") || "取得を開始しています…" }
@@ -296,17 +310,23 @@ export function AppShell() {
               />
             ) : (
               <TuneChat
+                session={tune}
                 onFollowsChanged={watchlist.reload}
-                onCategoriesChanged={() => {
-                  // 新しいカテゴリで記事を振り分け直す（実行中なら次回の取得で反映）
-                  if (!job.running) startFetch();
+                feedCount={feeds.loaded ? feeds.count : null}
+                onFeedsChanged={feeds.reload}
+                proposalCount={proposals.pending.length}
+                proposals={proposals}
+                onManageFeeds={() => {
+                  void proposals.reload();
+                  setFeedsOpen(true);
                 }}
+                onCategoriesChanged={refetchForCategories}
               />
             )}
           </motion.main>
         </AnimatePresence>
 
-        <Dock view={view} onChange={setView} />
+        <Dock view={view} onChange={setView} badges={{ tune: tune.unread || proposals.prefsPending.length > 0 }} />
 
         <SettingsSheet
           open={settingsOpen}
@@ -316,6 +336,12 @@ export function AppShell() {
           onManageFollows={() => {
             setSettingsOpen(false);
             setWatchOpen(true);
+          }}
+          proposalCount={proposals.pending.length}
+          onManageFeeds={() => {
+            setSettingsOpen(false);
+            void proposals.reload();
+            setFeedsOpen(true);
           }}
         />
 
@@ -327,6 +353,14 @@ export function AppShell() {
             // 登録したサイトの記事をすぐ取り込む（実行中なら次回の取得で反映）
             if (!job.running) startFetch();
           }}
+        />
+
+        <FeedsSheet
+          open={feedsOpen}
+          onClose={() => setFeedsOpen(false)}
+          feeds={feeds}
+          proposals={proposals}
+          onFollowed={watchlist.reload}
         />
       </div>
     </CategoryProvider>

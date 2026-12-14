@@ -12,6 +12,7 @@ import {
   KeyRound,
   Loader2,
   RefreshCw,
+  Rss,
   Settings,
   Sparkles,
   Star,
@@ -30,6 +31,8 @@ interface Props {
   onFetchNow: () => void;
   fetchRunning: boolean;
   onManageFollows: () => void;
+  onManageFeeds: () => void;
+  proposalCount: number;
 }
 
 const SLOT_LABEL: Record<ScheduleSlot["name"], string> = { morning: "朝", noon: "昼", evening: "夜" };
@@ -51,7 +54,7 @@ function dayAndClock(iso: string): string {
 }
 
 /** 設定とチェック。AI（APIキー・モデル）、自動更新、データ、ログ、アプリ情報 */
-export function SettingsSheet({ open, onClose, onFetchNow, fetchRunning, onManageFollows }: Props) {
+export function SettingsSheet({ open, onClose, onFetchNow, fetchRunning, onManageFollows, onManageFeeds, proposalCount }: Props) {
   const offline = useOffline();
   const [status, setStatus] = useState<SettingsStatus | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -93,7 +96,12 @@ export function SettingsSheet({ open, onClose, onFetchNow, fetchRunning, onManag
           <Section title="通知（この端末）" icon={<Bell className="size-3.5" />}>
             <NotifySettings slots={status.schedule.slots} />
           </Section>
-          <DataSection status={status} onManageFollows={onManageFollows} />
+          <DataSection
+            status={status}
+            onManageFollows={onManageFollows}
+            onManageFeeds={onManageFeeds}
+            proposalCount={proposalCount}
+          />
           <LogSection lines={status.fetchLog} />
           <AppSection status={status} />
         </div>
@@ -468,7 +476,17 @@ function ScheduleSection({
 
 // ------------------------------------------------------------------ データ・ログ・アプリ情報
 
-function DataSection({ status, onManageFollows }: { status: SettingsStatus; onManageFollows: () => void }) {
+function DataSection({
+  status,
+  onManageFollows,
+  onManageFeeds,
+  proposalCount,
+}: {
+  status: SettingsStatus;
+  onManageFollows: () => void;
+  onManageFeeds: () => void;
+  proposalCount: number;
+}) {
   const { data } = status;
   return (
     <Section title="データ" icon={<Droplets className="size-3.5" />}>
@@ -480,14 +498,29 @@ function DataSection({ status, onManageFollows }: { status: SettingsStatus; onMa
       <Row label="フォロー中のサイト" value={`${data.follows}サイト · 記事${data.readerItems}件`} />
       <Row label="嗜好プロファイル" value={`${data.preferencesChars}文字`} />
       <Row label="閲覧記録" value={`${data.sessions}回分`} />
-      <button
-        type="button"
-        onClick={onManageFollows}
-        className="mt-3 flex items-center gap-1.5 rounded-full bg-amber-200/10 px-4 py-2 text-xs font-semibold text-amber-100 hover:bg-amber-200/15"
-      >
-        <Star className="size-3.5" />
-        フォローするサイトを管理
-      </button>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={onManageFeeds}
+          className="flex items-center gap-1.5 rounded-full bg-sky-300/10 px-4 py-2 text-xs font-semibold text-sky-100 hover:bg-sky-300/15"
+        >
+          <Rss className="size-3.5" />
+          購読フィードを管理
+          {proposalCount > 0 && (
+            <span className="rounded-full bg-amber-300/90 px-1.5 text-[10px] font-semibold text-zinc-950">
+              提案 {proposalCount}
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={onManageFollows}
+          className="flex items-center gap-1.5 rounded-full bg-amber-200/10 px-4 py-2 text-xs font-semibold text-amber-100 hover:bg-amber-200/15"
+        >
+          <Star className="size-3.5" />
+          フォローするサイトを管理
+        </button>
+      </div>
     </Section>
   );
 }

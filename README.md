@@ -16,7 +16,7 @@ Mac mini で動かすパーソナルAIニュースキュレーター（PWA）。
 
 一番の特徴は、**キュレーションの調整をAIとの会話で行う**こと。「ガジェットは新製品の要点だけでいい」「プロ野球の記事も読みたい」のように話しかけると、次の3つが1回の会話でまとめて変わる。
 
-1. **嗜好プロファイル** … AIが `data/preferences.md`（約500字の普通の文章）を書き直す。記事の採点はこの文章を読んで行うため、何が効いているかを自分で読めるし、手で直すこともできる。
+1. **嗜好プロファイル** … AIが `data/preferences.md`（最大1000字の普通の文章）を書き直す。記事の採点はこの文章を読んで行うため、何が効いているかを自分で読めるし、手で直すこともできる。
 2. **カテゴリ（タブ）の体系** … プロファイルに合うカテゴリが無ければ、AIがカテゴリを追加・整理し、記事を振り分け直す。
 3. **購読フィード** … 増やしたい分野の記事が候補にほとんど無いとき、AIが購読先を提案する。提案したURLは実際にフィードを取得できたものだけを表示し、追加するかどうかは自分で選ぶ。
 
@@ -46,6 +46,7 @@ Mac mini で動かすパーソナルAIニュースキュレーター（PWA）。
 
 - **フィード** … AIが関心度で選んだ記事を、2列のカードで並べる。カードにはカテゴリ・関心度（0〜100）・要約が付き、右下の透かしアイコンでカテゴリが分かる。
   上のタブ（またはスワイプ）でカテゴリを切り替える。一度流し見しただけの記事は、上部の「もう一度どう？」に1回だけ戻ってくる。
+  並びは関心度に鮮度を掛けた順（48時間ごとに半分）で、関心度が高くても古い記事は下がっていき、7日を過ぎるとフィードから外れる。保存した記事は「すべて」から外れ「保存」タブに残る。
 - **フォロー** … フォローしたサイトの記事を、関心度に関係なく新しい順・日付ごとに並べるRSSリーダー。メンテナンス予告のように日付が先の記事は「これからの予定」にまとまる。
   未読の件数やバッジは出さない。
 - **チューニング** … AIと会話して好みを伝える画面。上部の「現在の嗜好プロファイル」で、AIが書き直した文章をいつでも確認できる。
@@ -152,9 +153,13 @@ AIが新しいカテゴリも一緒に提案し、ユーザーがそのフィー
 AIに送る。嗜好プロファイル・モデル・採点の指示が変わった直後の1回だけは、全件を採点し直す（約320件で約2分・約0.2ドル）。
 定期実行・手動実行・アプリからの実行が重なった場合は、後から来た方が「実行中」で終了する（`data/.fetch.lock`）。
 
-- 購読先: `data/feeds.txt`（1行1URL・Git管理外）。無いときはひな形の `data/feeds.sample.txt` を使い、チューニングでフィードを追加した時点で `feeds.txt` が作られる。手で編集するなら `cp data/feeds.sample.txt data/feeds.txt` してから。
-  各フィードの新しい30件を候補にし、AIの関心度順に上位80件をフィード画面に出す
+- 購読先: `data/feeds.txt`（1行1URL・Git管理外）。無いときはひな形の `data/feeds.sample.txt` を使い、アプリで追加・削除した時点で `feeds.txt` が作られる。手で編集するなら `cp data/feeds.sample.txt data/feeds.txt` してから。
+  一覧・手動追加・削除は 設定 →「購読フィードを管理」か、チューニング画面上部の「購読中 N件」から（削除は5秒間「元に戻す」で取り消せる）。
+  アプリで追加すると URL の直前に `# 名前（チューニングから追加）` / `（手動で追加）` / `（外部AIの提案から追加）` のコメントを書き、一覧の表示名と追加元バッジに使う。
+  各フィードの新しい30件を候補にし、AIの関心度に鮮度を掛けた順に上位80件をフィード画面に出す
+  （公開日時と初めて取得した時刻の古い方から数えて、半減期48時間・7日より前は出さない。`scripts/fetch_news.py` の `FRESH_HALF_LIFE_HOURS` / `HIDE_AFTER_DAYS`）
   （`--limit` で変更可）。フォロー中のサイトとは別物で、こちらはAIが選別する。
+- 外部AIからの提案: フィードの提案と嗜好プロファイルの改善案を受け付ける。詳しくは「[外部AIからの提案](#外部aiからの提案hermesgemini)」。
 - 嗜好プロファイル: `data/preferences.md`（アプリの「AIチューニング」から会話で更新。Git管理外）
   プロファイルは候補の並べ方しか変えないため、増やしたい分野の記事が候補にほとんど無いときは、
   チューニングのAIが購読フィードを最大3件提案する（実際にフィードを取得できたものだけ表示）。
@@ -304,6 +309,57 @@ npm run service:uninstall  # 停止・登録解除
 - プッシュサービスへ伝える連絡先は、既定では `https://a211chan.github.io`。自分のものにするときは `.env.local` に
   `RANBIKI_PUSH_CONTACT=mailto:you@example.com` を書く。
 
+## 外部AIからの提案（Hermes・Gemini）
+
+普段の採点・チューニングを安いモデルやローカルLLMで動かしているとき、嗜好プロファイルの作りを
+別のAI（Pro契約の Gemini アプリ、Mac mini で動かす Hermes Agent など）に補強してもらうための受け口。
+**どの経路も保留に入るだけで、反映はアプリで本人が承認したときだけ**（`data/feed_proposals.json`・Git管理外）。
+
+| 提案の種類 | 貼り付け（Gemini アプリなど） | エージェント（Hermes など） | 承認する場所 |
+|---|---|---|---|
+| 嗜好プロファイルの改善案（全文） | チューニング画面の「別のAIが書いたプロファイル案を貼り付ける」。「依頼文をコピー」で、いまのプロファイルと最近読んだ記事の一覧を別のAIに渡せる | MCP の `get_profile_context` → `propose_profile` | チューニング画面のカード（差分表示・手直し・見送る。反映後は元に戻せる） |
+| 購読フィード | 一覧シートの「別のAIの返答を貼り付けて取り込む」（URLを拾って確かめる） | MCP の `list_feeds` → `propose_feed` | 一覧シートのカード（ドメイン・最新記事3件を見て、フィードに追加／フォロー／見送る） |
+
+- 保留は全体で20件・プロファイル改善案は5件まで。30日で期限切れ、決定後90日で記録も消える。同じ送り手の新しい改善案が来たら、古い保留は置き換わる
+- プロファイルは最大1000文字（保存・チューニングのAI・改善案で共通。`src/lib/limits.ts`）。改善案の本文は改行以外の制御文字・双方向制御文字を除いて保存する
+- 反映すると嗜好プロファイルが変わるので、次回の取得で全記事を採点し直す
+
+### エージェントAPIを有効にする
+
+`.env.local` に `RANBIKI_AGENT_TOKENS` を書いてサーバーを再起動する（`npm run service:install`）。未設定なら `/api/agent/*` は 404 で、口は開かない。
+
+```bash
+echo "RANBIKI_AGENT_TOKENS=hermes=$(openssl rand -hex 32)" >> .env.local
+```
+
+- トークンは `名前=トークン`（32文字以上）をカンマ区切り。名前は提案カードに「外部AI: 名前」と出る
+- トークンごとに1時間10件まで。エージェントにできるのは参照と提案だけ（削除・承認・カテゴリ作成はできない）
+- `get_profile_context` は直近14日に開いた・保存した記事のタイトル・配信元・カテゴリを渡す。エージェントがクラウドのモデルを使う場合、それらが外部に送られる点に注意
+
+### Hermes Agent に MCP サーバーを渡す
+
+`scripts/mcp/ranbiki_mcp.py` は標準ライブラリだけで動く stdio の MCP サーバー。Hermes の `config.yaml`（プロファイルを分けているならそのプロファイルの設定）に追加し、`/reload mcp` する。
+
+```yaml
+mcp_servers:
+  ranbiki:
+    command: "python3"
+    args: ["/Users/<you>/dev/ranbiki/scripts/mcp/ranbiki_mcp.py"]
+    env:
+      RANBIKI_URL: "http://127.0.0.1:3000"
+      RANBIKI_AGENT_TOKEN: "${env:RANBIKI_AGENT_TOKEN}"   # ~/.hermes/.env に .env.local と同じトークンを書く
+    tools:
+      include: [get_profile_context, propose_profile, list_feeds, propose_feed, list_proposals]
+```
+
+Hermes にはターミナル（シェル）を渡さず、この道具だけにする。ターミナルがあると、認証の無いアプリ用API（`/api/preferences` など）を直接呼べてしまう。
+
+### 取得バッチの内部アドレス拒否
+
+`scripts/fetch_news.py` はフィードを `scripts/safe_fetch.py` 経由で取得し、最初のURLとリダイレクトの各段で
+宛先が内部ネットワーク（ループバック・プライベート・リンクローカル・100.64.0.0/10 など）なら取りに行かない。
+自宅の RSSHub など内部のフィードをわざと購読しているときは、`.env.local` に `RANBIKI_ALLOW_PRIVATE_FEEDS=1` を書く。
+
 ## API
 
 | Method | Path | 内容 |
@@ -315,7 +371,12 @@ npm run service:uninstall  # 停止・登録解除
 | GET / POST / DELETE | `/api/watchlist` | フォロー中のサイトの一覧 / 登録（`{ url, name? }`、フィード自動検出） / 解除（`{ id }`） |
 | GET / POST | `/api/fetch` | 取得バッチの進捗取得 / 開始（実行中なら 409） |
 | POST | `/api/tune` | `{ message, history }` から嗜好を更新（キー未設定時は追記のみ）。`suggestions` に購読フィードの提案 |
-| GET / POST | `/api/feeds` | 購読フィードの一覧 / 追加（`{ url, name? }`、フィード自動検出・内部ネットワーク宛ては拒否） |
+| GET / POST / DELETE | `/api/feeds` | 購読フィードの一覧（`{ entries: [{ url, name, host, origin, candidates }], max, usingSample }`） / 追加（`{ url, name?, origin? }`、フィード自動検出・内部ネットワーク宛ては拒否） / 削除（`{ url }`。アプリが書いた直前のコメント行も消す） |
+| GET / POST / PATCH | `/api/proposals` | 外部AIの提案の一覧 / 貼り付け取り込み（`{ text }` はURLを確かめて保留へ、`{ type: "preferences", text }` はプロファイル案） / 決定（`{ id, action: "feed" \| "follow" \| "reject" \| "apply" \| "revert", text? }`） |
+| GET | `/api/agent/feeds` | エージェント用: 購読中のフィードとフォロー中のサイト（`Authorization: Bearer`） |
+| GET / POST | `/api/agent/preferences` | エージェント用: プロファイル・カテゴリ・直近の行動（参照） / 改善案（`{ text, reason }`、保留に入るだけ） |
+| GET | `/api/preferences/brief` | 別のAIにプロファイルの書き直しを頼む依頼文 |
+| GET / POST | `/api/agent/proposals` | エージェント用: 自分の提案の状態 / 提案（`{ url, name, reason }`、保留に入るだけ） |
 | GET | `/api/settings` | 設定画面用の状態（AIの設定有無・自動更新の計画と実行結果・データ件数・取得ログ）。キーは含まない |
 | POST | `/api/settings/gemini` | `{ action: "test", model? }` 接続テスト / `{ action: "save", key?, model? }` 確認して保存 |
 | POST | `/api/settings/schedule` | 自動更新の時刻を決め直す |

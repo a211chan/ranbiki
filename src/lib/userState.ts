@@ -250,3 +250,19 @@ export function applyUserAction(input: UserStateAction): Promise<UserStateRespon
     return input.action === "session" ? EMPTY_RESPONSE : toResponse(state);
   });
 }
+
+/**
+ * 直近の行動（開いた・リンクを開いた・保存・あとで読む）を新しい順に返す。
+ * 外部AIが嗜好プロファイルの改善案を考える材料（記事のタイトル・配信元・カテゴリだけ。URLや閲覧時刻の細部は出さない）
+ */
+export async function recentEngagement(days = 14, limit = 80): Promise<
+  { type: EngagementType; title: string; source: string; category: string; date: string }[]
+> {
+  const state = await load();
+  const cutoff = new Date(Date.now() - days * 86_400_000).toISOString();
+  return state.events
+    .filter((e) => e.at >= cutoff)
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .slice(0, limit)
+    .map((e) => ({ type: e.type, title: e.title, source: e.source, category: e.category, date: e.at.slice(0, 10) }));
+}

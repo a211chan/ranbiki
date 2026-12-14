@@ -1,6 +1,7 @@
 import "server-only";
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { FEED_HIDE_AFTER_DAYS, PREFERENCES_LIMIT } from "./limits";
 import type { Article, ArticlesFile } from "./types";
 
 export const DATA_DIR = process.env.RANBIKI_DATA_DIR
@@ -13,9 +14,8 @@ const READER = path.join(DATA_DIR, "reader.json");
 const PREFERENCES = path.join(DATA_DIR, "preferences.md");
 const SAMPLE_PREFERENCES = path.join(DATA_DIR, "preferences.sample.md");
 
-/** preferences.md の目安上限（文字数）。超えた分は切り詰める。 */
-export const PREFERENCES_SOFT_LIMIT = 500;
-const PREFERENCES_HARD_LIMIT = 800;
+/** preferences.md の上限（文字数）。超えた分は切り詰める。 */
+export { PREFERENCES_LIMIT };
 
 export function normalizeArticle(raw: Partial<Article>): Article | null {
   if (!raw || !raw.title || !raw.url) return null;
@@ -33,6 +33,8 @@ export function normalizeArticle(raw: Partial<Article>): Article | null {
     summary: raw.summary ?? "",
     score: Math.max(0, Math.min(100, Number(raw.score ?? 50))),
     reason: raw.reason ?? "",
+    ...(typeof raw.first_seen === "string" && raw.first_seen && { first_seen: raw.first_seen }),
+    ...(typeof raw.rank === "number" && { rank: raw.rank }),
     ...(typeof raw.ai_score === "number" && { ai_score: raw.ai_score }),
     ...(typeof raw.boost === "number" && raw.boost !== 0 && { boost: raw.boost }),
     ...(raw.boost_reason && { boost_reason: String(raw.boost_reason) }),
@@ -41,12 +43,23 @@ export function normalizeArticle(raw: Partial<Article>): Article | null {
   };
 }
 
+/** 鮮度の基準時刻（公開日時と初めて取得した時刻の古い方）が FEED_HIDE_AFTER_DAYS より前か。fetch_news.py の is_stale と同じ判定 */
+export function isStale(a: Pick<Article, "published" | "first_seen">, now: number = Date.now()): boolean {
+  const times = [a.published, a.first_seen].map((t) => (t ? Date.parse(t) : NaN)).filter((t) => !Number.isNaN(t));
+  if (!times.length) return false;
+  return now - Math.min(...times, now) > FEED_HIDE_AFTER_DAYS * 24 * 60 * 60 * 1000;
+}
+
 async function readArticlesFile(file: string, forceDummy: boolean): Promise<ArticlesFile> {
   const json = JSON.parse(await fs.readFile(file, "utf8")) as Partial<ArticlesFile>;
+  const isDummy = forceDummy || !!json.is_dummy;
+  const now = Date.now();
   const articles = (json.articles ?? [])
     .map(normalizeArticle)
-    .filter((a): a is Article => a !== null);
-  return { generated_at: json.generated_at ?? null, is_dummy: forceDummy || !!json.is_dummy, articles };
+    .filter((a): a is Article => a !== null)
+    // ダミー記事は日付が古くても出す（UI確認用）
+    .filter((a) => isDummy || !isStale(a, now));
+  return { generated_at: json.generated_at ?? null, is_dummy: isDummy, articles };
 }
 
 /**
@@ -97,7 +110,7 @@ export async function readPreferences(): Promise<string> {
 /** 単一ファイル上書き方式。一時ファイル経由でアトミックに置き換える。 */
 export async function writePreferences(text: string): Promise<string> {
   let body = text.replace(/\r\n/g, "\n").trim();
-  if (body.length > PREFERENCES_HARD_LIMIT) body = body.slice(0, PREFERENCES_HARD_LIMIT);
+  if (body.length > PREFERENCES_LIMIT) body = body.slice(0, PREFERENCES_LIMIT);
   body += "\n";
   await fs.mkdir(DATA_DIR, { recursive: true });
   const tmp = `${PREFERENCES}.${process.pid}.tmp`;

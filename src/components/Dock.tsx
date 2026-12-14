@@ -14,9 +14,11 @@ const ITEMS: { key: View; label: string; icon: typeof Newspaper }[] = [
 interface Props {
   view: View;
   onChange: (v: View) => void;
+  /** 未読の印を出す画面（チューニングの返答が別の画面にいる間に届いた、など） */
+  badges?: Partial<Record<View, boolean>>;
 }
 
-export function Dock({ view, onChange }: Props) {
+export function Dock({ view, onChange, badges }: Props) {
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
       <nav
@@ -42,7 +44,15 @@ export function Dock({ view, onChange }: Props) {
                   transition={{ type: "spring", stiffness: 420, damping: 34 }}
                 />
               )}
-              <Icon className="relative size-[18px]" />
+              <span className="relative">
+                <Icon className="size-[18px]" />
+                {badges?.[key] && !active && (
+                  <span
+                    aria-label="新しい返答"
+                    className="absolute -right-1 -top-0.5 size-2 rounded-full bg-sky-300 ring-2 ring-[#13131a]"
+                  />
+                )}
+              </span>
               <span className="relative">{label}</span>
             </button>
           );

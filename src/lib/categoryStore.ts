@@ -49,3 +49,8 @@ export async function addCategory(def: CategoryDef): Promise<boolean> {
   await writeCategories(next);
   return true;
 }
+
+/** カテゴリの表示名と振り分けの説明だけ（外部AIに渡す材料） */
+export async function categoryLabels(): Promise<{ id: string; label: string; guide: string }[]> {
+  return (await readCategories()).map((c) => ({ id: c.id, label: c.label, guide: c.guide }));
+}

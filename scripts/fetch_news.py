@@ -26,10 +26,9 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-import feedparser
-
 from behavior import Profile, build_profile, load_exposure, update_exposure
 from categories import category_guide, category_ids, fingerprint, load_categories
+from safe_fetch import parse_feed
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = Path(os.environ["RANBIKI_DATA_DIR"]).resolve() if os.environ.get("RANBIKI_DATA_DIR") else ROOT / "data"
@@ -66,6 +65,11 @@ GEMINI_THINKING = os.environ.get("RANBIKI_GEMINI_THINKING", "low").strip()
 FLEX_TIMEOUT_MS = 5 * 60_000  # これを過ぎたら通常の枠で送り直す（予定時刻の20分前に終える計画に収める）
 FEED_CONCURRENCY = 8
 MAX_ARTICLES = 80
+# 鮮度: 関心度に 0.5^(経過時間/半減期) を掛けた rank で並べ、古い記事が上位に張り付かないようにする。
+# 経過時間は「公開日時」と「初めて取得した時刻（first_seen）」の古い方から数える（日時が無い・付け直すフィード対策）
+FRESH_HALF_LIFE_HOURS = 48
+# これより古い記事はフィードに出さない（画面側の src/lib/limits.ts の FEED_HIDE_AFTER_DAYS と同じ値にする）
+HIDE_AFTER_DAYS = 7
 
 
 def load_env() -> None:
@@ -117,7 +121,8 @@ def fetch_entries(feeds: list[dict], limit: int) -> list[dict]:
 
     def load(feed: dict):
         print(f"[fetch] {feed['url']}", file=sys.stderr)
-        return feedparser.parse(feed["url"])
+        # 内部ネットワーク宛て（リダイレクト先を含む）は取りに行かない
+        return parse_feed(feed["url"])
 
     # 取得は並列、取り込みはフィードの並び順のまま（同じ記事の扱いを毎回同じにする）
     with ThreadPoolExecutor(max_workers=FEED_CONCURRENCY) as pool:
@@ -166,6 +171,20 @@ def load_summary_cache() -> dict:
         return data if isinstance(data.get("items"), dict) else {"items": {}}
     except (FileNotFoundError, json.JSONDecodeError, AttributeError):
         return {"items": {}}
+
+
+def load_first_seen() -> dict[str, str]:
+    """記事ID → 初めて取得した時刻。前回のフィードの記録と、要約キャッシュの初出時刻から引く"""
+    seen = {k: v["at"] for k, v in load_summary_cache()["items"].items() if isinstance(v, dict) and v.get("at")}
+    try:
+        data = json.loads(ARTICLES_FILE.read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError):
+        data = {}
+    if not data.get("is_dummy"):
+        for a in data.get("articles", []):
+            if a.get("id") and a.get("first_seen"):
+                seen[a["id"]] = a["first_seen"]
+    return seen
 
 
 def load_previous(prefs: str, model: str) -> dict[str, dict]:
@@ -337,13 +356,40 @@ def summarize_with_gemini(
     return results
 
 
-def apply_scores(articles: list[dict], profile: Profile) -> list[dict]:
-    """ai_score に行動補正を足して score を決め、並べ替える。"""
+def parse_time(value) -> datetime | None:
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        t = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
+
+
+def effective_time(article: dict, now: datetime) -> datetime:
+    """鮮度の基準時刻。公開日時と初めて取得した時刻の古い方（未来の日時は現在に丸める）"""
+    times = [t for t in (parse_time(article.get("published")), parse_time(article.get("first_seen"))) if t]
+    return min([*times, now])
+
+
+def freshness(article: dict, now: datetime) -> float:
+    age_hours = (now - effective_time(article, now)).total_seconds() / 3600
+    return 0.5 ** (age_hours / FRESH_HALF_LIFE_HOURS)
+
+
+def is_stale(article: dict, now: datetime) -> bool:
+    return now - effective_time(article, now) > timedelta(days=HIDE_AFTER_DAYS)
+
+
+def apply_scores(articles: list[dict], profile: Profile, now: datetime | None = None) -> list[dict]:
+    """ai_score に行動補正を足して score（関心度）を決め、鮮度を掛けた rank の順に並べる。"""
+    now = now or datetime.now(timezone.utc)
     for a in articles:
         base = int(a.get("ai_score", a.get("score", 50)))
         a["ai_score"] = base
         a["score"], a["boost"], a["boost_reason"] = profile.apply(a, base)
-    articles.sort(key=lambda a: (a["score"], a["published"]), reverse=True)
+        a["rank"] = round(a["score"] * freshness(a, now), 2)
+    articles.sort(key=lambda a: (a["rank"], effective_time(a, now)), reverse=True)
     if profile.active:
         boosted = sum(1 for a in articles if a["boost"])
         print(f"[behavior] 行動 {profile.event_count} 件・見送り {profile.skip_count} 件から {boosted} 件のスコアを補正", file=sys.stderr)
@@ -359,9 +405,11 @@ def rescore_only() -> int:
         print(f"{ARTICLES_FILE} を読み込めません。", file=sys.stderr)
         return 1
     profile = build_profile(STATE_FILE, load_exposure(EXPOSURE_FILE))
-    data["articles"] = apply_scores(data.get("articles", []), profile)
+    now = datetime.now(timezone.utc)
+    articles = apply_scores(data.get("articles", []), profile, now)
+    data["articles"] = articles if data.get("is_dummy") else [a for a in articles if not is_stale(a, now)]
     write_atomic(data)
-    print(f"[done] {len(data['articles'])} 件を再採点しました。", file=sys.stderr)
+    print(f"[done] {len(data['articles'])} 件を再採点しました（{len(articles) - len(data['articles'])} 件は古いため外しました）。", file=sys.stderr)
     return 0
 
 
@@ -414,6 +462,8 @@ def main() -> int:
     prefs_path = PREFS_FILE if PREFS_FILE.exists() else PREFS_SAMPLE_FILE
     prefs = prefs_path.read_text(encoding="utf-8") if prefs_path.exists() else ""
     previous = load_previous(prefs, model)
+    first_seen = load_first_seen()
+    now_iso = datetime.now(timezone.utc).isoformat()
     profile = build_profile(STATE_FILE, load_exposure(EXPOSURE_FILE))
 
     if args.no_ai:
@@ -442,6 +492,7 @@ def main() -> int:
                 "url": it["url"],
                 "source": it["source"],
                 "published": it["published"],
+                "first_seen": first_seen.get(it["id"], now_iso),
                 "category": category,
                 "summary": r.get("summary") or it["_body"][:180],
                 # 既存記事は前回の ai_score（行動補正前）を使う
@@ -455,10 +506,15 @@ def main() -> int:
 
     if not args.no_ai:
         save_summary_cache(articles, prefs, model)
-    articles = apply_scores(articles, profile)
-    # フォロー中のサイトの記事はリーダー画面へ、それ以外はフィードへ（関心度順に上限まで）
+    now = datetime.now(timezone.utc)
+    articles = apply_scores(articles, profile, now)
+    # フォロー中のサイトの記事はリーダー画面へ、それ以外はフィードへ（鮮度込みの順に上限まで。古すぎる記事は外す）
     watched = [a for a in articles if a["watched"]]
-    kept = [a for a in articles if not a["watched"]][:MAX_ARTICLES]
+    fresh = [a for a in articles if not a["watched"] and not is_stale(a, now)]
+    stale = sum(1 for a in articles if not a["watched"]) - len(fresh)
+    if stale:
+        print(f"[fresh] {HIDE_AFTER_DAYS}日より前の記事 {stale} 件をフィードから外しました", file=sys.stderr)
+    kept = fresh[:MAX_ARTICLES]
     write_atomic(
         {
             "generated_at": datetime.now(timezone.utc).isoformat(),

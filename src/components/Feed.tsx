@@ -64,18 +64,19 @@ export function Feed({ data, error, user, watchlist, onSeen, onOpened }: Props) 
     if (tab !== "all") return null;
     const used = new Set<string>();
     const take = (list: Article[]) => {
-      const out = list.filter((a) => !used.has(a.id) && keep(a));
+      const out = list.filter((a) => !used.has(a.id) && keep(a) && (!user.savedIds.has(a.id) || sticky.has(a.id)));
       out.forEach((a) => used.add(a.id));
       return out;
     };
     const missedList = take(missed.flatMap((id) => byId.get(id) ?? []));
     const later = take(resurface.flatMap((id) => byId.get(id) ?? []));
-    const rest = articles.filter((a) => !used.has(a.id));
+    // 保存した記事は「保存」タブで見られるので、トップからは外す（開いて保存した記事はタブを切り替えるまで残す）
+    const rest = articles.filter((a) => !used.has(a.id) && (!user.savedIds.has(a.id) || sticky.has(a.id)));
     // 見送った記事は既読にせず、下にまとめる（並びは閲覧開始時点で固定）
     const skipped = rest.filter((a) => classes[a.id] === "skipped" && !user.read.has(a.id));
     const skippedIds = new Set(skipped.map((a) => a.id));
     return { missed: missedList, later, main: rest.filter((a) => !skippedIds.has(a.id)), skipped };
-  }, [tab, classes, missed, resurface, byId, articles, keep, user.read]);
+  }, [tab, classes, missed, resurface, byId, articles, keep, user.read, user.savedIds, sticky]);
 
   // タブはカテゴリ定義の並び。定義に無いカテゴリ（変更直後の古い記事）は後ろにまとめる
   const { order } = useCategories();

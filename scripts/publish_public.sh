@@ -39,7 +39,7 @@ git fetch -q origin main
   echo "origin/main と一致していません（git pull してから実行してください）" >&2; exit 1; }
 
 # 2. 公開してはいけないファイルが含まれていないこと
-blocked="$(git ls-files | grep -E '^(\.env($|\.)|data/(preferences\.md|feeds\.txt|watchlist\.json|reader\.json|articles\.json|user_state\.json|categories\.json|summaries\.json|exposure\.json|schedule\.json|push_[a-z_]+\.json)$)|\.log$' | grep -v '^\.env\.example$' || true)"
+blocked="$(git ls-files | grep -E '^(\.env($|\.)|data/(preferences\.md|feeds\.txt|watchlist\.json|reader\.json|articles\.json|user_state\.json|categories\.json|summaries\.json|exposure\.json|schedule\.json|push_[a-z_]+\.json|feed_proposals\.json)$)|\.log$' | grep -v '^\.env\.example$' || true)"
 if [[ -n "$blocked" ]]; then
   echo "公開できないファイルが Git で管理されています:" >&2
   echo "$blocked" >&2

@@ -163,7 +163,8 @@ def current_articles() -> list[dict]:
 
 
 def top_titles(articles: list[dict], n: int) -> list[str]:
-    ranked = sorted(articles, key=lambda a: a.get("score") or 0, reverse=True)
+    # フィードと同じ並び（鮮度込みの rank。古い articles.json には無いので score で代用）
+    ranked = sorted(articles, key=lambda a: a.get("rank", a.get("score")) or 0, reverse=True)
     return [str(a.get("title", "")).strip() for a in ranked[:n] if a.get("title")]
 
 

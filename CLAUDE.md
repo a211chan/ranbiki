@@ -9,9 +9,9 @@
 - **Frontend:** Next.js (App Router), TypeScript, Tailwind CSS, Framer Motion, Lucide React
 - **Backend / Batch:** Python 3.11+, `feedparser`, `google-genai` (Gemini API), `pywebpush`（通知）
 - **ディレクトリ構成（フラット維持）:**
-  - `/data/preferences.md` : ユーザーの興味・関心プロファイル（単一ファイル上書き更新方式・最大500文字目安・Git管理外）
+  - `/data/preferences.md` : ユーザーの興味・関心プロファイル（単一ファイル上書き更新方式・最大1000文字。保存・チューニングのAI・外部AIの改善案で共通の上限は src/lib/limits.ts・Git管理外）
   - `/data/preferences.sample.md` : 関心プロファイルのひな形（`preferences.md` が無いときに使用）
-  - `/data/feeds.txt` : 購読RSSのURLリスト（1行1URL）。AIが関心度で選別してフィード画面に出す候補の取得元。チューニングの提案からも追加される（Git管理外）
+  - `/data/feeds.txt` : 購読RSSのURLリスト（1行1URL）。AIが関心度で選別してフィード画面に出す候補の取得元。チューニングの提案や設定の一覧シートから追加・削除できる（Git管理外）
   - `/data/feeds.sample.txt` : 購読フィードのひな形（`feeds.txt` が無いときに使用）
   - `/data/watchlist.json` : 新着を必ずチェックしたい「フォロー中のサイト」（アプリから登録・Git管理外）
   - `/data/reader.json` : フォロー中のサイトの記事（RSSリーダー画面用・30日分。バッチが生成・Git管理外）
@@ -26,7 +26,10 @@
   - `/data/push_keys.json` : 通知（Web Push）の送り元を証明する VAPID 鍵（通知を初めてオンにしたときにアプリが作る・パーミッション 600・Git管理外）
   - `/data/push_subscriptions.json` : 通知を受け取る端末と、端末ごとの設定（朝・昼・夜・まとめと、まとめの時刻）（アプリが書く・Git管理外）
   - `/data/push_state.json` : まとめ通知を送った日（`notify.py` が書く・Git管理外）
+  - `/data/feed_proposals.json` : 外部AI（貼り付け・エージェントAPI・MCP）からの提案（購読フィード・嗜好プロファイルの改善案）の保留キュー。アプリで承認したものだけ `feeds.txt` / `watchlist.json` / `preferences.md` に入る（保留30日・決定後90日で消える・Git管理外）
   - `/scripts/fetch_news.py` : RSS取得・Gemini要約バッチ処理
+  - `/scripts/safe_fetch.py` : フィードの取得。内部ネットワーク宛て（リダイレクト先を含む）を拒否してから feedparser に渡す（`fetch_news.py` から使用）
+  - `/scripts/mcp/ranbiki_mcp.py` : Hermes Agent など外部AI向けの MCP サーバー（stdio・標準ライブラリのみ）。エージェントAPIを呼んで参照と提案だけを行う
   - `/scripts/notify.py` : 通知の送信（`pywebpush`）。`schedule.py` から更新の完了時と15分ごとの確認時（まとめ）に呼ばれる
   - `/scripts/publish_public.sh` : 開発用（Private）の main を公開用（Public）へ1コミットだけのPRで反映する（5章）
   - `/scripts/categories.py` : カテゴリ定義の読み込み（`fetch_news.py` / `behavior.py` から使用）

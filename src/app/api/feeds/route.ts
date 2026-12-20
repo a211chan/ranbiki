@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { sanitizeCategory } from "@/lib/categories";
 import { addCategory } from "@/lib/categoryStore";
 import { readArticles } from "@/lib/data";
+import { readFeedStats } from "@/lib/feedStats";
 import { DiscoveryError, discoverFeed } from "@/lib/feedDiscovery";
 import { FeedsError, MAX_FEEDS, addFeed, listFeedEntries, removeFeed } from "@/lib/feeds";
 import type { FeedEntry, FeedsResponse } from "@/lib/types";
@@ -16,7 +17,11 @@ function hostname(url: string): string {
 }
 
 async function feedsResponse(): Promise<FeedsResponse> {
-  const [{ entries, usingSample }, { articles }] = await Promise.all([listFeedEntries(), readArticles()]);
+  const [{ entries, usingSample }, { articles }, stats] = await Promise.all([
+    listFeedEntries(),
+    readArticles(),
+    readFeedStats(),
+  ]);
   const counts = new Map<string, { n: number; source: string }>();
   for (const a of articles) {
     if (!a.feed) continue;
@@ -32,6 +37,13 @@ async function feedsResponse(): Promise<FeedsResponse> {
         host: hostname(e.url),
         origin: e.origin,
         candidates: counts.get(e.url)?.n ?? 0,
+        ...(stats.feeds[e.url]?.summary && {
+          stats: {
+            posts: stats.feeds[e.url].summary!.posts,
+            interest: stats.feeds[e.url].summary!.interest,
+            lowPostsHighInterest: stats.feeds[e.url].summary!.low_posts_high_interest,
+          },
+        }),
       }),
     ),
     max: MAX_FEEDS,

@@ -70,12 +70,13 @@ export function useProposals() {
     id: string,
     action: "feed" | "follow" | "reject" | "apply" | "revert",
     text?: string,
+    opts: { removeRelated?: boolean } = {},
   ): Promise<DecideResult> => {
     try {
       const res = await apiFetch("/api/proposals", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, action, text }),
+        body: JSON.stringify({ id, action, text, ...(opts.removeRelated && { removeRelated: true }) }),
       });
       const j = (await res.json()) as { proposals?: Proposal[]; preferences?: string; error?: string };
       apply(j);

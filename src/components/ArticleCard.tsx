@@ -55,12 +55,12 @@ export function ArticleCard({
           type="button"
           whileTap={{ scale: 0.97 }}
           onClick={() => onOpen(article)}
-          className={`group relative flex h-full min-h-44 w-full flex-col overflow-hidden rounded-3xl border p-4 text-left backdrop-blur-xl ${
+          className={`group relative flex h-full min-h-44 w-full flex-col overflow-hidden rounded-3xl bg-[var(--surface)] p-4 text-left ${
             wide ? "min-h-48" : ""
           }`}
           style={{
-            background: `linear-gradient(150deg, ${rgba(meta.rgb, 0.2)} 0%, ${rgba(meta.rgb, 0.06)} 100%)`,
-            borderColor: rgba(meta.rgb, 0.18),
+            // 面は落ち着いた灰紺で統一し、カテゴリ色は左上からごく薄くにじませるだけにする
+            backgroundImage: `linear-gradient(150deg, ${rgba(meta.rgb, 0.07)} 0%, transparent 60%)`,
           }}
           aria-label={`${watched ? "フォロー中: " : ""}${later ? "あとで読む: " : ""}${saved ? "保存済み: " : ""}${article.title}`}
         >
@@ -71,13 +71,13 @@ export function ArticleCard({
             className={`pointer-events-none absolute -right-4 -bottom-4 transition-transform duration-500 group-hover:scale-110 ${
               wide ? "size-36" : "size-28"
             }`}
-            style={{ color: rgba(meta.rgb, 0.16) }}
+            style={{ color: rgba(meta.rgb, 0.08) }}
           />
 
           <div className="relative flex items-center gap-2 text-[11px] font-medium">
             <span
-              className="rounded-full px-2 py-0.5"
-              style={{ background: rgba(meta.rgb, 0.18), color: rgba(meta.rgb, 1) }}
+              className="rounded-full px-2 py-0.5 font-bold text-zinc-950"
+              style={{ background: rgba(meta.rgb, 1) }}
             >
               {meta.label}
             </span>
@@ -87,8 +87,11 @@ export function ArticleCard({
                 フォロー
               </span>
             )}
-            <span className="ml-auto flex items-center gap-1.5 tabular-nums text-zinc-400">
-              {later && <Clock aria-hidden className="size-3.5 text-violet-200" />}
+            <span
+              className="ml-auto flex items-center gap-1.5 font-bold tabular-nums"
+              style={{ color: rgba(meta.rgb, 1) }}
+            >
+              {later && <Clock aria-hidden className="size-3.5 text-zinc-300" />}
               {saved && <Bookmark aria-hidden className="size-3.5 fill-current" style={{ color: rgba(meta.rgb, 1) }} />}
               {article.score}
             </span>
@@ -103,7 +106,7 @@ export function ArticleCard({
           </h3>
 
           {wide && (
-            <p className="relative mt-2 line-clamp-2 text-sm leading-relaxed text-zinc-300/80">
+            <p className="relative mt-2 line-clamp-2 text-sm leading-relaxed text-zinc-300">
               {article.summary}
             </p>
           )}

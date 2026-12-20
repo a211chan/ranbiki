@@ -23,7 +23,7 @@ export function Dock({ view, onChange, badges }: Props) {
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
       <nav
         aria-label="メイン"
-        className="pointer-events-auto flex w-full max-w-sm gap-1 rounded-full border border-white/10 bg-white/[0.06] p-1.5 shadow-[0_8px_40px_rgb(0_0_0/0.5)] backdrop-blur-2xl backdrop-saturate-150"
+        className="pointer-events-auto flex w-full max-w-sm gap-1 rounded-full border border-white/[0.06] bg-[#3a3c46]/90 p-1.5 shadow-[0_8px_32px_rgb(0_0_0/0.3)] backdrop-blur-2xl"
       >
         {ITEMS.map(({ key, label, icon: Icon }) => {
           const active = view === key;
@@ -34,13 +34,13 @@ export function Dock({ view, onChange, badges }: Props) {
               onClick={() => onChange(key)}
               aria-current={active ? "page" : undefined}
               className={`relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full py-2 text-[11px] font-medium transition-colors ${
-                active ? "text-white" : "text-zinc-400 hover:text-zinc-200"
+                active ? "text-zinc-950" : "text-zinc-400 hover:text-zinc-200"
               }`}
             >
               {active && (
                 <motion.span
                   layoutId="dock-active"
-                  className="absolute inset-0 rounded-full bg-gradient-to-br from-violet-400/30 to-sky-400/20 ring-1 ring-white/15"
+                  className="absolute inset-0 rounded-full bg-zinc-100"
                   transition={{ type: "spring", stiffness: 420, damping: 34 }}
                 />
               )}
@@ -49,7 +49,7 @@ export function Dock({ view, onChange, badges }: Props) {
                 {badges?.[key] && !active && (
                   <span
                     aria-label="新しい返答"
-                    className="absolute -right-1 -top-0.5 size-2 rounded-full bg-sky-300 ring-2 ring-[#13131a]"
+                    className="absolute -right-1 -top-0.5 size-2 rounded-full bg-sky-300 ring-2 ring-[#3a3c46]"
                   />
                 )}
               </span>

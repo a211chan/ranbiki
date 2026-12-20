@@ -206,7 +206,7 @@ export function TuneChat({
       {/* 入力欄（ドックの上に固定） */}
       <form
         onSubmit={onSubmit}
-        className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 mt-auto flex items-end gap-2 rounded-[1.75rem] border border-white/10 bg-[#13131a]/80 p-2 shadow-[0_8px_32px_rgb(0_0_0/0.4)] backdrop-blur-2xl"
+        className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 mt-auto flex items-end gap-2 rounded-[1.75rem] border border-white/10 bg-[#2e3039]/80 p-2 shadow-[0_8px_32px_rgb(0_0_0/0.4)] backdrop-blur-2xl"
       >
         <textarea
           value={input}

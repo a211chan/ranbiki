@@ -165,6 +165,8 @@ export interface FeedEntry {
   origin: FeedOrigin;
   /** いまのフィード画面（articles.json）に出ている、このフィードの記事数 */
   candidates: number;
+  /** 直近30日の投稿数と関心度（data/feed_stats.json。まだ集計していなければ無い） */
+  stats?: { posts: number; interest: number | null; lowPostsHighInterest: boolean };
 }
 
 export interface FeedsResponse {
@@ -192,6 +194,10 @@ export interface FeedProposal {
   reason: string;
   /** 受付時の最新記事タイトル（最大3件。承認の判断材料） */
   latest: string[];
+  /** きっかけになった購読中のフィード（投稿が少ないフィードの代わり・追加として提案されたとき） */
+  related?: { feed: string; name: string; kind: "alternative" | "additional" };
+  /** 代わりとして承認したとき、きっかけのフィードの購読をやめたか */
+  removed_related?: boolean;
   origin: ProposalOrigin;
   status: ProposalStatus;
   /** 承認したときの追加先 */

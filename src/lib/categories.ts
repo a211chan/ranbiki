@@ -59,20 +59,21 @@ export const CATEGORY_ICONS: Record<string, LucideIcon> = {
 
 /** カテゴリに使える色（パステル基調の RGB） */
 export const CATEGORY_COLORS: Record<string, string> = {
-  violet: "196 181 253",
-  sky: "147 197 253",
-  green: "134 239 172",
-  pink: "249 168 212",
-  amber: "253 230 138",
-  cyan: "103 232 249",
-  orange: "253 186 116",
-  indigo: "165 180 252",
-  rose: "252 165 165",
-  lime: "190 242 100",
-  teal: "94 234 212",
-  fuchsia: "240 171 252",
-  emerald: "110 231 183",
-  yellow: "253 224 71",
+  // 夜に目が疲れないよう、パステルを灰色側へ3割寄せた「くすみ色」（docs/DESIGN.md 2章）
+  violet: "182 172 224",
+  sky: "148 183 224",
+  green: "139 212 167",
+  pink: "219 163 195",
+  amber: "222 206 143",
+  cyan: "117 207 221",
+  orange: "222 175 128",
+  indigo: "160 171 223",
+  rose: "221 160 162",
+  lime: "178 214 117",
+  teal: "111 209 195",
+  fuchsia: "213 165 223",
+  emerald: "122 207 175",
+  yellow: "222 202 96",
 };
 
 export const MIN_CATEGORIES = 3;

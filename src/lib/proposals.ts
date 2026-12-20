@@ -110,16 +110,28 @@ function assertQuota(list: Proposal[], origin: ProposalOrigin, now: number) {
 export async function checkQuota(origin: ProposalOrigin, url?: string): Promise<void> {
   const list = sweep(await load()).list;
   assertQuota(list, origin, Date.now());
-  if (url) await assertNotKnown(list, url);
+  if (url) await assertNotKnown(list, url, origin);
 }
 
-/** 購読中・フォロー中・保留中のフィードと重なっていないか */
-async function assertNotKnown(list: Proposal[], feed: string) {
+/**
+ * 購読中・フォロー中・保留中のフィードと重なっていないか。
+ * エージェントからは、見送った・期限切れになった提案（決定後 KEEP_DAYS 日は記録が残る）と同じフィードも受け付けない
+ */
+async function assertNotKnown(list: Proposal[], feed: string, origin: ProposalOrigin) {
   const [feeds, sites] = await Promise.all([listFeeds(), listWatchSites()]);
   if (feeds.includes(feed)) throw new ProposalError("このフィードはすでに購読しています", 409);
   if (sites.some((s) => s.feed === feed)) throw new ProposalError("このサイトはすでにフォローしています", 409);
   if (list.some((p) => isFeedProposal(p) && p.status === "pending" && (p.feed === feed || p.url === feed))) {
     throw new ProposalError("同じフィードの提案がすでに保留中です", 409);
+  }
+  if (
+    origin.kind === "agent" &&
+    list.some(
+      (p) =>
+        isFeedProposal(p) && (p.status === "rejected" || p.status === "expired") && (p.feed === feed || p.url === feed),
+    )
+  ) {
+    throw new ProposalError(`このフィードは最近見送られています（${KEEP_DAYS}日間は再提案できません）`, 409);
   }
 }
 
@@ -130,6 +142,7 @@ export interface NewProposal {
   reason: string;
   latest: string[];
   origin: ProposalOrigin;
+  related?: FeedProposal["related"];
 }
 
 /**
@@ -139,7 +152,7 @@ export function addProposal(input: NewProposal): Promise<FeedProposal> {
   return serialize(async () => {
     const now = Date.now();
     const { list } = sweep(await load(), now);
-    await assertNotKnown(list, input.feed);
+    await assertNotKnown(list, input.feed, input.origin);
     assertQuota(list, input.origin, now);
     const proposal: FeedProposal = {
       id: randomUUID(),
@@ -148,6 +161,7 @@ export function addProposal(input: NewProposal): Promise<FeedProposal> {
       name: cleanText(input.name, 60) || new URL(input.feed).hostname,
       reason: cleanText(input.reason, 200),
       latest: input.latest.map((t) => cleanText(t, 120)).filter(Boolean).slice(0, 3),
+      ...(input.related && { related: input.related }),
       origin: input.origin,
       status: "pending",
       created_at: new Date(now).toISOString(),
@@ -168,7 +182,7 @@ export async function getPending(id: string): Promise<Proposal> {
 /** 提案の結果を記録する */
 export function decideProposal(
   id: string,
-  result: Partial<Pick<FeedProposal, "status" | "decided_to" | "error">> & Partial<Pick<PreferencesProposal, "previous" | "applied">>,
+  result: Partial<Pick<FeedProposal, "status" | "decided_to" | "error" | "removed_related">> & Partial<Pick<PreferencesProposal, "previous" | "applied">>,
 ): Promise<Proposal[]> {
   return serialize(async () => {
     const { list } = sweep(await load());

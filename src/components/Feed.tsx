@@ -151,7 +151,7 @@ export function Feed({ data, error, user, watchlist, onSeen, onOpened }: Props) 
 
   return (
     <div {...swipe} className="min-h-[70dvh]">
-      <div className="sticky top-0 z-20 -mx-4 bg-gradient-to-b from-[#09090D] via-[#09090D]/90 to-transparent px-4 pt-2 pb-4">
+      <div className="sticky top-0 z-20 -mx-4 bg-gradient-to-b from-[#25262D] via-[#25262D]/90 to-transparent px-4 pt-2 pb-4">
         <CategoryTabs
           tabs={tabs}
           active={tab}

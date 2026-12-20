@@ -156,11 +156,16 @@ function ProposalCard({
   onAccepted: (to: "feed" | "follow") => void;
 }) {
   const [state, setState] = useState<CardState>({ status: "idle" });
+  // 代わりの提案を「フィードに追加」で承認するとき、きっかけのフィードの購読もやめるか（既定はやめない）
+  const [removeRelated, setRemoveRelated] = useState(false);
   const busy = state.status === "busy";
+  const alternative = p.related?.kind === "alternative";
 
   async function decide(action: "feed" | "follow" | "reject") {
     setState({ status: "busy", action });
-    const r = await proposals.decide(p.id, action);
+    const r = await proposals.decide(p.id, action, undefined, {
+      removeRelated: action === "feed" && alternative && removeRelated,
+    });
     if (!r.ok) {
       setState({ status: "error", message: r.error });
       return;
@@ -187,6 +192,12 @@ function ProposalCard({
           {p.origin.kind === "agent" ? `外部AI: ${p.origin.agent}` : "貼り付け"}
         </span>
       </div>
+      {p.related && (
+        <p className="mt-1.5 rounded-2xl bg-amber-200/[0.06] px-3 py-1.5 text-[11px] leading-relaxed text-amber-100/80">
+          関心が高いのに投稿が少ない「{p.related.name}」の
+          {p.related.kind === "alternative" ? "代わり" : "補い（追加）"}として
+        </p>
+      )}
       {p.reason && <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">{p.reason}</p>}
       {p.latest.length > 0 && (
         <div className="mt-2 rounded-2xl bg-black/20 px-3 py-2">
@@ -199,6 +210,18 @@ function ProposalCard({
             ))}
           </ul>
         </div>
+      )}
+      {alternative && p.related && (
+        <label className="mt-2 flex items-center gap-2 text-[11px] text-zinc-400">
+          <input
+            type="checkbox"
+            checked={removeRelated}
+            disabled={busy}
+            onChange={(e) => setRemoveRelated(e.target.checked)}
+            className="size-3.5 accent-sky-300"
+          />
+          フィードに追加したら「{p.related.name}」の購読をやめる
+        </label>
       )}
       <div className="mt-2.5 flex flex-wrap gap-2">
         <button

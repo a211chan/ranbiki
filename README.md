@@ -319,7 +319,10 @@ npm run service:uninstall  # 停止・登録解除
 |---|---|---|---|
 | 嗜好プロファイルの改善案（全文） | チューニング画面の「別のAIが書いたプロファイル案を貼り付ける」。「依頼文をコピー」で、いまのプロファイルと最近読んだ記事の一覧を別のAIに渡せる | MCP の `get_profile_context` → `propose_profile` | チューニング画面のカード（差分表示・手直し・見送る。反映後は元に戻せる） |
 | 購読フィード | 一覧シートの「別のAIの返答を貼り付けて取り込む」（URLを拾って確かめる） | MCP の `list_feeds` → `propose_feed` | 一覧シートのカード（ドメイン・最新記事3件を見て、フィードに追加／フォロー／見送る） |
+| 投稿の少ないフィードの代わり・追加 | — | MCP の `get_feed_stats` → `propose_feed`（`related_feed`・`kind`）。週1の定期実行の手順は [docs/hermes-feed-scout.md](docs/hermes-feed-scout.md) | 同じカード。「◯◯の代わりとして」と出て、代わりなら追加と同時に元のフィードの購読をやめることもできる |
 
+- 取得バッチが購読フィードごとの直近30日の投稿数・関心度を `data/feed_stats.json`（Git管理外）に書く。購読一覧シートに「30日 N件 · 関心 M」と出て、関心度が高いのに投稿が少ないもの（30日4件以下・関心70以上）は色が変わる
+- エージェントからは、見送った・期限切れになった提案と同じフィードを90日間受け付けない
 - 保留は全体で20件・プロファイル改善案は5件まで。30日で期限切れ、決定後90日で記録も消える。同じ送り手の新しい改善案が来たら、古い保留は置き換わる
 - プロファイルは最大1000文字（保存・チューニングのAI・改善案で共通。`src/lib/limits.ts`）。改善案の本文は改行以外の制御文字・双方向制御文字を除いて保存する
 - 反映すると嗜好プロファイルが変わるので、次回の取得で全記事を採点し直す
@@ -349,7 +352,7 @@ mcp_servers:
       RANBIKI_URL: "http://127.0.0.1:3000"
       RANBIKI_AGENT_TOKEN: "${env:RANBIKI_AGENT_TOKEN}"   # ~/.hermes/.env に .env.local と同じトークンを書く
     tools:
-      include: [get_profile_context, propose_profile, list_feeds, propose_feed, list_proposals]
+      include: [get_profile_context, propose_profile, list_feeds, get_feed_stats, propose_feed, list_proposals]
 ```
 
 Hermes にはターミナル（シェル）を渡さず、この道具だけにする。ターミナルがあると、認証の無いアプリ用API（`/api/preferences` など）を直接呼べてしまう。
@@ -372,11 +375,12 @@ Hermes にはターミナル（シェル）を渡さず、この道具だけに�
 | GET / POST | `/api/fetch` | 取得バッチの進捗取得 / 開始（実行中なら 409） |
 | POST | `/api/tune` | `{ message, history }` から嗜好を更新（キー未設定時は追記のみ）。`suggestions` に購読フィードの提案 |
 | GET / POST / DELETE | `/api/feeds` | 購読フィードの一覧（`{ entries: [{ url, name, host, origin, candidates }], max, usingSample }`） / 追加（`{ url, name?, origin? }`、フィード自動検出・内部ネットワーク宛ては拒否） / 削除（`{ url }`。アプリが書いた直前のコメント行も消す） |
-| GET / POST / PATCH | `/api/proposals` | 外部AIの提案の一覧 / 貼り付け取り込み（`{ text }` はURLを確かめて保留へ、`{ type: "preferences", text }` はプロファイル案） / 決定（`{ id, action: "feed" \| "follow" \| "reject" \| "apply" \| "revert", text? }`） |
+| GET / POST / PATCH | `/api/proposals` | 外部AIの提案の一覧 / 貼り付け取り込み（`{ text }` はURLを確かめて保留へ、`{ type: "preferences", text }` はプロファイル案） / 決定（`{ id, action: "feed" \| "follow" \| "reject" \| "apply" \| "revert", text?, removeRelated? }`） |
 | GET | `/api/agent/feeds` | エージェント用: 購読中のフィードとフォロー中のサイト（`Authorization: Bearer`） |
 | GET / POST | `/api/agent/preferences` | エージェント用: プロファイル・カテゴリ・直近の行動（参照） / 改善案（`{ text, reason }`、保留に入るだけ） |
 | GET | `/api/preferences/brief` | 別のAIにプロファイルの書き直しを頼む依頼文 |
-| GET / POST | `/api/agent/proposals` | エージェント用: 自分の提案の状態 / 提案（`{ url, name, reason }`、保留に入るだけ） |
+| GET | `/api/agent/feed-stats` | エージェント用: 購読フィードごとの直近30日の投稿数・関心度と、関心度が高いのに投稿が少ないフィード（`candidates`） |
+| GET / POST | `/api/agent/proposals` | エージェント用: 自分の提案の状態 / 提案（`{ url, name, reason, related_feed?, kind?: "alternative" \| "additional" }`、保留に入るだけ） |
 | GET | `/api/settings` | 設定画面用の状態（AIの設定有無・自動更新の計画と実行結果・データ件数・取得ログ）。キーは含まない |
 | POST | `/api/settings/gemini` | `{ action: "test", model? }` 接続テスト / `{ action: "save", key?, model? }` 確認して保存 |
 | POST | `/api/settings/schedule` | 自動更新の時刻を決め直す |

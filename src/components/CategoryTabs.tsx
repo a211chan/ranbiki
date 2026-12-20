@@ -64,7 +64,7 @@ export function CategoryTabs({ tabs, active, onChange, counts }: Props) {
             {isActive && (
               <motion.span
                 layoutId="category-pill"
-                className="absolute inset-0 rounded-full bg-white/90 shadow-[0_0_24px_rgb(167_139_250/0.35)]"
+                className="absolute inset-0 rounded-full bg-zinc-100"
                 transition={{ type: "spring", stiffness: 420, damping: 34 }}
               />
             )}

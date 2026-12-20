@@ -5,15 +5,31 @@
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
+/*
+ * 夜向けディム: 真っ白・真っ黒を避けるため、zinc を生成り寄りの灰に置き換える。
+ * 50〜600 は文字、950 は明るい面に載せる濃い文字に使う（docs/DESIGN.md 2章）。
+ */
+@theme {
+  --color-zinc-50: #edeae3;
+  --color-zinc-100: #e6e3dc;
+  --color-zinc-200: #dcd9d1;
+  --color-zinc-300: #c9c5bd;
+  --color-zinc-400: #aaa79f;
+  --color-zinc-500: #8f8d87;
+  --color-zinc-600: #75736e;
+  --color-zinc-950: #1d1e24;
+}
+
 :root {
   color-scheme: dark;
-  --bg: #09090d;
+  --bg: #25262d;
+  --surface: #2e3039;
 }
 
 html,
 body {
   background-color: var(--bg);
-  color: #e4e4e7;
+  color: #dcd9d1;
 }
 
 body {
@@ -21,7 +37,7 @@ body {
   overscroll-behavior-y: none;
 }
 
-/* 微細なブルー / パープルのアンビエント光 */
+/* ごく弱いアンビエント光（夜に光らせすぎない） */
 body::before {
   content: "";
   position: fixed;
@@ -29,9 +45,8 @@ body::before {
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(60% 40% at 0% 0%, rgb(99 102 241 / 0.14), transparent 70%),
-    radial-gradient(50% 35% at 100% 15%, rgb(168 85 247 / 0.1), transparent 70%),
-    radial-gradient(70% 45% at 50% 110%, rgb(56 189 248 / 0.08), transparent 70%);
+    radial-gradient(60% 40% at 0% 0%, rgb(99 102 241 / 0.05), transparent 70%),
+    radial-gradient(70% 45% at 50% 110%, rgb(56 189 248 / 0.03), transparent 70%);
 }
 
 .no-scrollbar {

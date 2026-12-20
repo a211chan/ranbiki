@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { DiscoveryError, discoverFeed } from "@/lib/feedDiscovery";
-import { FeedsError, addFeed } from "@/lib/feeds";
+import { FeedsError, addFeed, removeFeed } from "@/lib/feeds";
 import { readPreferences, writePreferences } from "@/lib/data";
 import {
   ProposalError,
@@ -149,12 +149,18 @@ type Action = "feed" | "follow" | "reject" | "apply" | "revert";
 const ACTIONS: Action[] = ["feed", "follow", "reject", "apply", "revert"];
 
 /**
- * { id, action, text? } — 保留中の提案を決める。
+ * { id, action, text?, removeRelated? } — 保留中の提案を決める。
+ * 代わり（related.kind = alternative）の提案を "feed" で承認するとき removeRelated: true なら、きっかけのフィードの購読をやめる
  * フィード: "feed"（購読フィードに追加）/ "follow" / "reject"。承認時はフィードをもう一度確かめる
  * プロファイル改善案: "apply"（text を渡すと手直しした内容で反映）/ "reject" / "revert"（反映を取り消す）
  */
 export async function PATCH(req: Request) {
-  const body = (await req.json().catch(() => null)) as { id?: unknown; action?: unknown; text?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as {
+    id?: unknown;
+    action?: unknown;
+    text?: unknown;
+    removeRelated?: unknown;
+  } | null;
   const id = typeof body?.id === "string" ? body.id : "";
   const action = body?.action as Action;
   if (!id || !ACTIONS.includes(action)) {
@@ -179,12 +185,27 @@ export async function PATCH(req: Request) {
       return Response.json({ error: "この提案には使えない操作です" }, { status: 400 });
     }
     const found = await discoverFeed(p.feed, { budgetMs: VERIFY_BUDGET_MS });
+    let removedRelated = false;
     if (action === "feed") {
       await addFeed(found.feed, p.name, "agent");
+      if (body?.removeRelated === true && p.related?.kind === "alternative") {
+        // 追加はもう済んでいるので、きっかけのフィードを外せなくても承認は記録する（購読一覧から外せる）
+        removedRelated = await removeFeed(p.related.feed).then(
+          () => true,
+          (e) => {
+            if (!(e instanceof FeedsError)) throw e;
+            return false;
+          },
+        );
+      }
     } else {
       await addWatchSite({ name: p.name, feed: found.feed, site: p.url });
     }
-    await decideProposal(id, { status: "accepted", decided_to: action });
+    await decideProposal(id, {
+      status: "accepted",
+      decided_to: action,
+      ...(removedRelated && { removed_related: true }),
+    });
     return Response.json({ ...(await view()), accepted: action });
   } catch (e) {
     if (e instanceof ProposalError) return Response.json({ error: e.message }, { status: e.status });

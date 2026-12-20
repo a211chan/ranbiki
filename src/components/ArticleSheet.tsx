@@ -60,7 +60,7 @@ export function ArticleSheet({ article, onClose, ...actions }: Props) {
             role="dialog"
             aria-modal="true"
             aria-labelledby="sheet-title"
-            className="fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[88dvh] w-full max-w-xl overflow-hidden rounded-t-[2rem] border border-white/10 bg-[#13131a]/95 backdrop-blur-2xl"
+            className="fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[88dvh] w-full max-w-xl overflow-hidden rounded-t-[2rem] border border-white/10 bg-[#2e3039]/95 backdrop-blur-2xl"
             initial={{ y: "100%" }}
             animate={{ y: 0 }}
             exit={{ y: "100%" }}

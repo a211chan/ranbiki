@@ -59,6 +59,7 @@ data/push_keys.json
 data/push_subscriptions.json
 data/push_state.json
 data/feed_proposals.json
+data/feed_stats.json
 data/*.tmp
 
 # logs / local tool settings

@@ -55,10 +55,21 @@ TOOLS = [
         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
     },
     {
+        "name": "get_feed_stats",
+        "description": (
+            "購読中のフィードごとの直近30日の投稿数（posts）・最後の投稿（last_post）・AIの平均関心度（avg_ai_score）・"
+            "フィードに出た／開いた／保存した数・関心度（interest）を返す。candidates は関心度が高いのに投稿が少ないフィードのURL。"
+            "代わり・追加のフィードを探す前に読む。読み取りのみ。"
+        ),
+        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+    },
+    {
         "name": "propose_feed",
         "description": (
             "購読フィード（RSS/Atom）を提案する。サイトURLでもフィードURLでもよい。"
             "Ranbiki がフィードを確かめてから保留に入れ、本人がアプリで承認したときだけ追加される。1時間に10件まで。"
+            "投稿が少ないフィードをきっかけに探したときは related_feed（そのフィードのURL）と kind を付ける。"
+            "見送られた・期限切れになった提案と同じフィードは90日間受け付けない。"
         ),
         "inputSchema": {
             "type": "object",
@@ -66,6 +77,15 @@ TOOLS = [
                 "url": {"type": "string", "description": "サイトかフィードのURL（https://〜）"},
                 "name": {"type": "string", "description": "サイト名（60文字まで）", "maxLength": 60},
                 "reason": {"type": "string", "description": "勧める理由（200文字まで）", "maxLength": 200},
+                "related_feed": {
+                    "type": "string",
+                    "description": "きっかけになった購読中のフィードのURL（get_feed_stats の url）。任意",
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": ["alternative", "additional"],
+                    "description": "alternative: 同じ分野で更新の多い代わり / additional: 補う追加。related_feed を付けるときは必須",
+                },
             },
             "required": ["url", "name", "reason"],
             "additionalProperties": False,
@@ -83,7 +103,8 @@ ROUTES = {
     "get_profile_context": ("GET", "/api/agent/preferences", ()),
     "propose_profile": ("POST", "/api/agent/preferences", ("text", "reason")),
     "list_feeds": ("GET", "/api/agent/feeds", ()),
-    "propose_feed": ("POST", "/api/agent/proposals", ("url", "name", "reason")),
+    "get_feed_stats": ("GET", "/api/agent/feed-stats", ()),
+    "propose_feed": ("POST", "/api/agent/proposals", ("url", "name", "reason", "related_feed", "kind")),
     "list_proposals": ("GET", "/api/agent/proposals", ()),
 }
 

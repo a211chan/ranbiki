@@ -28,6 +28,7 @@ from pathlib import Path
 
 from behavior import Profile, build_profile, load_exposure, update_exposure
 from categories import category_guide, category_ids, fingerprint, load_categories
+from feed_stats import update_feed_stats
 from safe_fetch import parse_feed
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -42,6 +43,8 @@ STATE_FILE = DATA / "user_state.json"
 EXPOSURE_FILE = DATA / "exposure.json"
 WATCH_FILE = DATA / "watchlist.json"
 READER_FILE = DATA / "reader.json"
+# 購読フィードごとの投稿数・関心度（外部AIが代わりのフィードを探す材料。feed_stats.py）
+FEED_STATS_FILE = DATA / "feed_stats.json"
 # 候補になった記事すべての要約・採点。フィードに出さなかった記事を毎回要約し直さないためのもの
 SUMMARY_CACHE_FILE = DATA / "summaries.json"
 SUMMARY_CACHE_DAYS = 7
@@ -523,6 +526,15 @@ def main() -> int:
         }
     )
     reader = update_reader(watched, {f["url"] for f in feeds if f["watched"]})
+    update_feed_stats(
+        FEED_STATS_FILE,
+        STATE_FILE,
+        [a for a in articles if not a["watched"]],
+        {a["id"] for a in kept},
+        [f for f in feeds if not f["watched"]],
+        effective_time,
+        now,
+    )
     update_exposure(EXPOSURE_FILE, kept + watched)
     print(
         f"[done] {len(kept)} 件をフィードに、フォロー中のサイト {len(watched)} 件をフォロー画面に書き出しました"

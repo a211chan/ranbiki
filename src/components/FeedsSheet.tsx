@@ -170,6 +170,14 @@ export function FeedsSheet({ open, onClose, feeds, proposals, onFollowed }: Prop
                         </span>
                       )}
                       <span className="shrink-0 tabular-nums">{f.name !== f.host || badge ? "· " : ""}表示中 {f.candidates}件</span>
+                      {f.stats && (
+                        <span
+                          className={`shrink-0 tabular-nums ${f.stats.lowPostsHighInterest ? "text-amber-200/80" : ""}`}
+                          title="直近30日の投稿数と関心度"
+                        >
+                          · 30日 {f.stats.posts}件{f.stats.interest !== null && ` · 関心 ${f.stats.interest}`}
+                        </span>
+                      )}
                     </p>
                   </div>
                   {!removing && (

@@ -31,7 +31,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/icons/[size]">) {
           alignItems: "center",
           justifyContent: "center",
           background:
-            "radial-gradient(circle at 25% 20%, rgba(129,140,248,0.35), transparent 60%), radial-gradient(circle at 85% 90%, rgba(192,132,252,0.3), transparent 55%), #09090D",
+            "radial-gradient(circle at 45% 60%, rgba(224,162,74,0.26), transparent 60%), #141D26",
         }}
       >
         <svg width={mark} height={mark} viewBox={MARK_VIEWBOX} fill="none">

@@ -3,9 +3,10 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { Bookmark, Clock, Eye, Inbox } from "lucide-react";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { interestTier } from "@/lib/interest";
 import type { Article, ArticlesFile } from "@/lib/types";
 import { useCategories } from "./CategoryContext";
-import { ArticleCard, cardVariants } from "./ArticleCard";
+import { ArticleCard, CARD_GRID, cardVariants } from "./ArticleCard";
 import { ArticleSheet } from "./ArticleSheet";
 import { CategoryTabs, type TabKey } from "./CategoryTabs";
 import { SwipeHint, useSwipeHint } from "./SwipeHint";
@@ -14,6 +15,10 @@ import type { UserState } from "./useUserState";
 import type { Watchlist } from "./useWatchlist";
 
 interface Props {
+  /** 書庫: 保存と「あとで読む」だけを見せる */
+  archive?: boolean;
+  /** 書庫が空のときの挿絵（public/art/archive-empty） */
+  emptyArt?: string;
   data: ArticlesFile | null;
   error: string | null;
   user: UserState;
@@ -36,13 +41,8 @@ const containerVariants = {
   exit: (dir: 1 | -1) => ({ opacity: 0, x: dir * -32, transition: { duration: 0.12 } }),
 };
 
-/** Bento: 先頭と7件ごとに横長カードを挟んでリズムを作る */
-function isWide(index: number, article: Article): boolean {
-  return index === 0 ? article.score >= 80 : index % 7 === 0;
-}
-
-export function Feed({ data, error, user, watchlist, onSeen, onOpened }: Props) {
-  const [tab, setTab] = useState<TabKey>("all");
+export function Feed({ archive = false, emptyArt, data, error, user, watchlist, onSeen, onOpened }: Props) {
+  const [tab, setTab] = useState<TabKey>(archive ? "later" : "all");
   const [direction, setDirection] = useState<1 | -1>(1);
   const [selected, setSelected] = useState<Article | null>(null);
   // 開いた記事は、タブを切り替えるまで元の場所に残す（開いた瞬間に一覧から消えないように）
@@ -70,7 +70,7 @@ export function Feed({ data, error, user, watchlist, onSeen, onOpened }: Props) 
     };
     const missedList = take(missed.flatMap((id) => byId.get(id) ?? []));
     const later = take(resurface.flatMap((id) => byId.get(id) ?? []));
-    // 保存した記事は「保存」タブで見られるので、トップからは外す（開いて保存した記事はタブを切り替えるまで残す）
+    // 保存した記事は書庫で見られるので、トップからは外す（開いて保存した記事はタブを切り替えるまで残す）
     const rest = articles.filter((a) => !used.has(a.id) && (!user.savedIds.has(a.id) || sticky.has(a.id)));
     // 見送った記事は既読にせず、下にまとめる（並びは閲覧開始時点で固定）
     const skipped = rest.filter((a) => classes[a.id] === "skipped" && !user.read.has(a.id));
@@ -81,11 +81,12 @@ export function Feed({ data, error, user, watchlist, onSeen, onOpened }: Props) 
   // タブはカテゴリ定義の並び。定義に無いカテゴリ（変更直後の古い記事）は後ろにまとめる
   const { order } = useCategories();
   const tabs = useMemo<TabKey[]>(() => {
+    if (archive) return ["later", "saved"];
     const present = new Set(articles.map((a) => a.category));
     const known = order.filter((c) => present.has(c));
     const unknown = [...present].filter((c) => !order.includes(c));
-    return ["all", "later", "saved", ...known, ...unknown];
-  }, [articles, order]);
+    return ["all", ...known, ...unknown];
+  }, [archive, articles, order]);
 
   const visible = useMemo<Article[]>(() => {
     if (tab === "all") return [];
@@ -102,7 +103,7 @@ export function Feed({ data, error, user, watchlist, onSeen, onOpened }: Props) 
   };
 
   // 左右にスワイプでカテゴリ（タブの並び順）を切り替える。初回だけヒントを出す
-  const hint = useSwipeHint("feed-tab-swipe");
+  const hint = useSwipeHint(archive ? "archive-tab-swipe" : "feed-tab-swipe");
   const swipe = useTabSwipe({
     order: tabs,
     current: tab,
@@ -130,11 +131,26 @@ export function Feed({ data, error, user, watchlist, onSeen, onOpened }: Props) 
     return res.ok ? null : res.error;
   };
 
-  const card = (a: Article, i: number, opts: { wide?: boolean; resurfaced?: boolean } = {}) => (
+  // カードから保存した記事も、タブを切り替えるまでその場に残す
+  const toggleSave = (a: Article) => {
+    setSticky((s) => new Set(s).add(a.id));
+    user.toggleSaved(a);
+  };
+  const openOriginal = (a: Article) => {
+    setSticky((s) => new Set(s).add(a.id));
+    onOpened(a.id);
+    user.markOpened(a.id);
+    user.recordClick(a.id);
+  };
+
+  const card = (a: Article, opts: { full?: boolean; small?: boolean; resurfaced?: boolean } = {}) => (
     <ArticleCard
       key={a.id}
       article={a}
-      wide={opts.wide ?? isWide(i, a)}
+      tier={opts.small && a.score >= 40 ? "compact" : interestTier(a.score)}
+      full={opts.full}
+      onToggleSave={toggleSave}
+      onOpenOriginal={openOriginal}
       read={user.read.has(a.id)}
       saved={user.savedIds.has(a.id)}
       watched={isWatched(a)}
@@ -144,6 +160,13 @@ export function Feed({ data, error, user, watchlist, onSeen, onOpened }: Props) 
     />
   );
 
+  /** 標準（1列）が奇数のときは、最後の1枚を2列に広げて右側を空けない */
+  const grid = (list: Article[], opts: { small?: boolean; resurfaced?: boolean } = {}) => {
+    const singles = opts.small ? [] : list.filter((a) => interestTier(a.score) === "standard");
+    const wide = singles.length % 2 ? singles[singles.length - 1] : null;
+    return <div className={CARD_GRID}>{list.map((a) => card(a, { ...opts, full: a === wide }))}</div>;
+  };
+
   const isEmpty = sections
     ? !sections.missed.length && !sections.later.length && !sections.main.length && !sections.skipped.length
     : visible.length === 0;
@@ -151,7 +174,7 @@ export function Feed({ data, error, user, watchlist, onSeen, onOpened }: Props) 
 
   return (
     <div {...swipe} className="min-h-[70dvh]">
-      <div className="sticky top-0 z-20 -mx-4 bg-gradient-to-b from-[#25262D] via-[#25262D]/90 to-transparent px-4 pt-2 pb-4">
+      <div className="sticky top-0 z-20 -mx-4 mb-4 bg-ink px-4 pt-[env(safe-area-inset-top)]">
         <CategoryTabs
           tabs={tabs}
           active={tab}
@@ -160,19 +183,23 @@ export function Feed({ data, error, user, watchlist, onSeen, onOpened }: Props) 
         />
       </div>
 
-      <SwipeHint show={hint.show && tabs.length > 1} onClose={hint.dismiss}>
-        左右にスワイプでカテゴリを切り替え
+      <SwipeHint
+        show={hint.show && tabs.length > 1}
+        onClose={hint.dismiss}
+        note={archive ? "画面の切り替えは下のメニューをタップ" : undefined}
+      >
+        {archive ? "左右にスワイプで切り替え" : "左右にスワイプでカテゴリを切り替え"}
       </SwipeHint>
 
-      {data?.is_dummy && tab !== "saved" && (
-        <p className="mb-3 rounded-2xl border border-amber-200/10 bg-amber-200/5 px-4 py-2 text-xs text-amber-100/70">
-          ダミーデータを表示中です。右上の「取得」を押すと実際の記事に置き換わります（GEMINI_API_KEY が必要）。
+      {data?.is_dummy && !archive && (
+        <p className="mb-3 rounded-lg border border-gold-200/10 bg-gold-200/5 px-4 py-2 text-xs text-gold-100/70">
+          ダミーデータを表示中です。右上の取得ボタンを押すと実際の記事に置き換わります（GEMINI_API_KEY が必要）。
         </p>
       )}
 
-      {error && tab !== "saved" && tab !== "later" ? (
+      {error && !archive ? (
         <EmptyState icon={<Inbox className="size-10" strokeWidth={1.25} />} message={error} />
-      ) : !data && tab !== "saved" && tab !== "later" ? (
+      ) : !data && !archive ? (
         <SkeletonGrid />
       ) : isEmpty ? (
         <EmptyState
@@ -185,9 +212,10 @@ export function Feed({ data, error, user, watchlist, onSeen, onOpened }: Props) 
               <Inbox className="size-10" strokeWidth={1.25} />
             )
           }
+          image={archive ? emptyArt : undefined}
           message={
             tab === "saved"
-              ? "保存した記事はまだありません。記事を開いて「保存」をタップしてください。"
+              ? "保存した記事はまだありません。記事のカードや詳細で「保存」をタップすると入ります。"
               : tab === "later"
                 ? "あとで読む記事はありません。記事を開いて「あとで読む」をタップすると入れられます。"
                 : "記事がありません"
@@ -198,7 +226,7 @@ export function Feed({ data, error, user, watchlist, onSeen, onOpened }: Props) 
           <motion.div
             key={tab}
             custom={direction}
-            className="grid grid-flow-dense grid-cols-2 gap-3"
+            className="space-y-3"
             variants={containerVariants}
             initial="hidden"
             animate="show"
@@ -207,26 +235,33 @@ export function Feed({ data, error, user, watchlist, onSeen, onOpened }: Props) 
             {sections ? (
               <>
                 {sections.missed.length > 0 && (
-                  <SectionLabel icon={<Eye className="size-3.5" />} tone="sky">
-                    見逃していた記事
-                  </SectionLabel>
+                  <>
+                    <SectionLabel icon={<Eye className="size-3.5" />} tone="gold">
+                      見逃していた記事
+                    </SectionLabel>
+                    {grid(sections.missed)}
+                  </>
                 )}
-                {sections.missed.map((a) => card(a, 0, { wide: sections.missed.length === 1 }))}
                 {sections.later.length > 0 && (
-                  <SectionLabel icon={<Clock className="size-3.5" />} tone="violet">
-                    もう一度どう？
-                  </SectionLabel>
+                  <>
+                    <SectionLabel icon={<Clock className="size-3.5" />} tone="gold">
+                      もう一度どう？
+                    </SectionLabel>
+                    {grid(sections.later, { resurfaced: true })}
+                  </>
                 )}
-                {sections.later.map((a) => card(a, 0, { wide: sections.later.length === 1, resurfaced: true }))}
                 {hasTopSections && sections.main.length > 0 && <SectionLabel>すべての記事</SectionLabel>}
-                {sections.main.map((a, i) => card(a, i))}
+                {sections.main.length > 0 && grid(sections.main)}
                 {sections.skipped.length > 0 && (
-                  <SectionLabel>見送った記事（タイトルを見て開かなかったもの）</SectionLabel>
+                  <>
+                    <SectionLabel>見送った記事（タイトルを見て開かなかったもの）</SectionLabel>
+                    {/* 見送った記事は、関心度が高くても大きくは出さない */}
+                    {grid(sections.skipped, { small: true })}
+                  </>
                 )}
-                {sections.skipped.map((a, i) => card(a, i + 1, { wide: false }))}
               </>
             ) : (
-              visible.map((a, i) => card(a, i))
+              grid(visible)
             )}
           </motion.div>
         </AnimatePresence>
@@ -254,19 +289,13 @@ function SectionLabel({
 }: {
   children: ReactNode;
   icon?: ReactNode;
-  tone?: "amber" | "sky" | "violet" | "zinc";
+  tone?: "gold" | "zinc";
 }) {
   return (
     <motion.h2
       variants={cardVariants}
-      className={`col-span-2 mt-1 flex items-center gap-1.5 px-1 text-xs font-semibold tracking-wide ${
-        tone === "amber"
-          ? "text-amber-200/90"
-          : tone === "sky"
-            ? "text-sky-200/90"
-            : tone === "violet"
-              ? "text-violet-200/90"
-              : "text-zinc-500"
+      className={`mt-1 flex items-center gap-1.5 px-1 text-xs font-semibold tracking-wide ${
+        tone === "gold" ? "text-gold-200" : "text-zinc-400"
       }`}
     >
       {icon}
@@ -281,17 +310,23 @@ function SkeletonGrid() {
       {Array.from({ length: 6 }).map((_, i) => (
         <div
           key={i}
-          className={`h-44 animate-pulse rounded-3xl bg-white/[0.04] ${i === 0 ? "col-span-2" : ""}`}
+          className={`h-44 animate-pulse rounded-xl bg-white/[0.04] ${i === 0 ? "col-span-2" : ""}`}
         />
       ))}
     </div>
   );
 }
 
-function EmptyState({ icon, message }: { icon: ReactNode; message: string }) {
+function EmptyState({ icon, image, message }: { icon: ReactNode; image?: string; message: string }) {
+  const [failed, setFailed] = useState(false);
   return (
-    <div className="flex flex-col items-center gap-3 px-6 py-24 text-center text-zinc-500">
-      {icon}
+    <div className="flex flex-col items-center gap-3 px-6 py-24 text-center text-zinc-400">
+      {image && !failed ? (
+        // eslint-disable-next-line @next/next/no-img-element -- 端末に1枚だけ置く小さな挿絵。変換サーバーを通さない
+        <img src={image} alt="" width={160} height={160} className="still-image size-40 opacity-75" onError={() => setFailed(true)} />
+      ) : (
+        icon
+      )}
       <p className="text-sm">{message}</p>
     </div>
   );

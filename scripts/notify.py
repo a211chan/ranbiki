@@ -5,8 +5,9 @@
     python3 scripts/notify.py test <端末ID>   # テスト通知を送る（設定画面の「テスト通知」から呼ぶ）
     python3 scripts/notify.py digest          # まとめ通知の時刻が来た端末に送る（schedule.py tick から呼ぶ）
 
-種類は4つ。端末ごとに受け取るものを選ぶ（data/push_subscriptions.json の prefs）。
+種類は5つ。端末ごとに受け取るものを選ぶ（data/push_subscriptions.json の prefs）。
   - morning / noon / evening … 朝・昼・夜の自動更新が終わったとき（失敗したときも知らせる）
+  - follow                   … 自動更新で、フォロー中のサイトに新着があったとき（無ければ送らない）
   - digest                   … 1日1回、決めた時刻に「今日のまとめ」（digestTime: "HH:MM"）
 
 データ（すべて Git管理外）:
@@ -32,6 +33,8 @@ STATE_FILE = DATA_DIR / "push_state.json"
 ARTICLES_FILE = DATA_DIR / "articles.json"
 USER_STATE_FILE = DATA_DIR / "user_state.json"
 SCHEDULE_FILE = DATA_DIR / "schedule.json"
+READER_FILE = DATA_DIR / "reader.json"
+WATCH_FILE = DATA_DIR / "watchlist.json"
 
 SLOT_LABEL = {"morning": "朝", "noon": "昼", "evening": "夜"}
 # まとめの時刻からこれ以上遅れたら、その日は送らない（スリープ明けに古いまとめを出さない）
@@ -190,6 +193,59 @@ def slot_payload(slot: str, result: str, new_ids: list[str]) -> dict:
     return {"title": f"{label}の更新が完了しました", "body": body, "tag": f"ranbiki-{slot}", "url": "/"}
 
 
+def reader_items() -> list[dict]:
+    data = load_json(READER_FILE, {})
+    items = data.get("items") if isinstance(data, dict) else None
+    return [a for a in items or [] if isinstance(a, dict) and a.get("id")]
+
+
+def parse_iso(value) -> datetime | None:
+    try:
+        t = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return t if t.tzinfo else t.astimezone()
+
+
+def new_follow_items(before: set[str]) -> list[dict]:
+    """今回の更新で増えた、通知するサイトの記事（新しい順）。
+
+    フォローする前に公開された記事は、登録直後の取り込みでまとめて入るだけなので新着に数えない。
+    """
+    data = load_json(WATCH_FILE, {})
+    sites = data.get("sites") if isinstance(data, dict) else None
+    since = {
+        s["feed"]: parse_iso(s.get("added_at"))
+        for s in sites or []
+        if isinstance(s, dict) and s.get("feed") and s.get("notify") is not False
+    }
+    out = []
+    for a in reader_items():
+        if a["id"] in before or a.get("feed") not in since:
+            continue
+        added, published = since[a["feed"]], parse_iso(a.get("published"))
+        if added and published and published < added:
+            continue
+        out.append(a)
+    return sorted(out, key=lambda a: str(a.get("published", "")), reverse=True)
+
+
+def follow_payload(slot: str, items: list[dict]) -> dict:
+    feeds = {a.get("feed") for a in items}
+    if len(feeds) == 1:
+        title = f"{clip(str(items[0].get('source') or 'フォロー中のサイト'), 24)}に新着{len(items)}件"
+        lines = [clip(str(a.get("title", "")), 60) for a in items[:3]]
+    else:
+        title = f"フォロー中の{len(feeds)}サイトに新着{len(items)}件"
+        # 投稿の多いサイトで埋まらないよう、まず各サイトの最新を1件ずつ並べる
+        latest: dict = {}
+        for a in items:
+            latest.setdefault(a.get("feed"), a)
+        lines = [f"{clip(str(a.get('source', '')), 16)}: {clip(str(a.get('title', '')), 42)}" for a in list(latest.values())[:3]]
+    # 回ごとに tag を分け、前の回の通知をまだ見ていなくても消さない
+    return {"title": title, "body": "\n".join(lines), "tag": f"ranbiki-follow-{slot}", "url": "/#follow"}
+
+
 def digest_payload(day: str) -> dict:
     runs = (load_json(SCHEDULE_FILE, {}).get("runs") or {}).get(day) or {}
     done = [r for r in runs.values() if isinstance(r, dict) and r.get("result") in ("ok", "busy")]
@@ -229,6 +285,19 @@ def notify_slot(slot: str, result: str, new_ids: list[str]) -> None:
     res = send(subs, slot_payload(slot, result, new_ids), TTL_SLOT)
     ok = sum(1 for v in res.values() if v == "ok")
     log(f"{SLOT_LABEL.get(slot, slot)}の更新の通知を{ok}/{len(subs)}台に送りました")
+
+
+def notify_follow(slot: str, before: set[str]) -> None:
+    """schedule.py から、自動更新が成功したときに呼ぶ。before は更新前にフォロー画面にあった記事のID"""
+    subs = [s for s in subscriptions() if wants(s, "follow")]
+    if not subs:
+        return
+    items = new_follow_items(before)
+    if not items:
+        return
+    res = send(subs, follow_payload(slot, items), TTL_SLOT)
+    ok = sum(1 for v in res.values() if v == "ok")
+    log(f"フォローの新着{len(items)}件の通知を{ok}/{len(subs)}台に送りました")
 
 
 def parse_hm(value) -> tuple[int, int] | None:

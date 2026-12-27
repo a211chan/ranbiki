@@ -5,10 +5,11 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { DATA_DIR, readArticles, readPreferences, readReaderItems } from "./data";
+import { drawnToday } from "./distill";
 import { listFeeds } from "./feeds";
 import { getFetchStatus } from "./fetchJob";
 import { DEFAULT_MODEL } from "./gemini";
-import type { GeminiTestResult, ScheduleRun, ScheduleSlot, SettingsStatus } from "./types";
+import type { GeminiTestResult, SheetSyncRun, ScheduleRun, ScheduleSlot, SettingsStatus } from "./types";
 import { listWatchSites } from "./watchlist";
 
 const run = promisify(execFile);
@@ -146,7 +147,7 @@ async function secretsEditable(): Promise<boolean> {
 }
 
 export async function getSettingsStatus(): Promise<SettingsStatus> {
-  const [sched, loaded, articles, reader, sites, feeds, prefs, state, log, sha, built, editable] =
+  const [sched, loaded, articles, reader, sites, feeds, prefs, state, log, sha, built, editable, sync, map, distilledAt] =
     await Promise.all([
       readJson<ScheduleFile>(SCHEDULE_FILE, {}),
       agentLoaded(),
@@ -160,6 +161,9 @@ export async function getSettingsStatus(): Promise<SettingsStatus> {
       commit(),
       builtAt(),
       secretsEditable(),
+      readJson<{ last_run?: SheetSyncRun; synced?: Record<string, string> }>(path.join(DATA_DIR, "sync_state.json"), {}),
+      readJson<{ categories?: Record<string, { tab?: string }> }>(path.join(DATA_DIR, "notebook_map.json"), {}),
+      drawnToday(),
     ]);
   const slots = Array.isArray(sched.slots) ? sched.slots : [];
   const today = sched.runs?.[localDate(new Date())] ?? {};
@@ -185,7 +189,22 @@ export async function getSettingsStatus(): Promise<SettingsStatus> {
       feeds,
       preferencesChars: prefs.length,
       sessions: Array.isArray(state.sessions) ? state.sessions.length : 0,
+      sheetSync: sync.last_run
+        ? {
+            at: String(sync.last_run.at),
+            result: sync.last_run.result === "ok" ? "ok" : "error",
+            sent: Number(sync.last_run.sent) || 0,
+            message: String(sync.last_run.message ?? ""),
+          }
+        : null,
     },
+    sheet: {
+      configured: !!process.env.RANBIKI_SHEET_SYNC_URL?.trim() && !!process.env.RANBIKI_SHEET_SYNC_TOKEN?.trim(),
+      time: process.env.RANBIKI_SHEET_SYNC_TIME?.trim() || "22:00",
+      total: Object.keys(sync.synced ?? {}).length,
+      tabs: Object.values(map.categories ?? {}).flatMap((c) => (c?.tab ? [c.tab] : [])),
+    },
+    distilledAt,
     fetch: getFetchStatus(),
     fetchLog: log,
     app: { commit: sha, builtAt: built, startedAt: STARTED_AT, node: process.version },

@@ -5,23 +5,27 @@ import { AlertTriangle, Check, Loader2, Plus, Rss, Trash2, Undo2 } from "lucide-
 import { useState, type FormEvent } from "react";
 import type { FeedOrigin } from "@/lib/types";
 import { BottomSheet } from "./BottomSheet";
+import { MoveButton, MoveNotice } from "./MoveSource";
 import { ProposalsSection } from "./ProposalsSection";
 import type { Proposals } from "./useProposals";
 import { UNDO_MS, type Feeds } from "./useFeeds";
+import type { SourceMove } from "./useSourceMove";
 
 interface Props {
   open: boolean;
   onClose: () => void;
   feeds: Feeds;
   proposals: Proposals;
+  /** フォローへ移す */
+  mover: SourceMove;
   /** 提案をフォローで承認した（フォロー中のサイトを読み直す） */
   onFollowed: () => void;
 }
 
 const ORIGIN_BADGE: Record<FeedOrigin, { label: string; className: string } | null> = {
-  tune: { label: "チューニング", className: "bg-violet-300/15 text-violet-200" },
-  manual: { label: "手動", className: "bg-sky-300/15 text-sky-200" },
-  agent: { label: "外部AI", className: "bg-amber-300/15 text-amber-200" },
+  tune: { label: "チューニング", className: "bg-gold-300/15 text-gold-200" },
+  manual: { label: "手動", className: "bg-gold-300/15 text-gold-200" },
+  agent: { label: "外部AI", className: "bg-gold-300/15 text-gold-200" },
   // feeds.txt に直接書いた行（ひな形を含む）は印を付けない
   file: null,
 };
@@ -29,7 +33,7 @@ const ORIGIN_BADGE: Record<FeedOrigin, { label: string; className: string } | nu
 /** 残り件数を出し始める目安 */
 const NEAR_LIMIT = 5;
 
-export function FeedsSheet({ open, onClose, feeds, proposals, onFollowed }: Props) {
+export function FeedsSheet({ open, onClose, feeds, proposals, mover, onFollowed }: Props) {
   const [url, setUrl] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -57,9 +61,9 @@ export function FeedsSheet({ open, onClose, feeds, proposals, onFollowed }: Prop
   }
 
   return (
-    <BottomSheet open={open} onClose={onClose} title="購読フィード" icon={<Rss className="size-5 text-sky-300" />}>
+    <BottomSheet open={open} onClose={onClose} title="購読フィード" icon={<Rss className="size-5 text-gold-300" />}>
       <p className="text-sm leading-relaxed text-zinc-400">
-        購読フィードの記事は、AIが関心度で選んでフィード画面に混ぜます。全件読みたいサイトは「フォロー」に登録してください。
+        購読フィードの記事は、AIが関心度で選んでフィード画面に混ぜます。全件読みたいサイトは「フォローへ」で移せます。
       </p>
 
       <form onSubmit={onSubmit} className="mt-5 space-y-2">
@@ -71,7 +75,7 @@ export function FeedsSheet({ open, onClose, feeds, proposals, onFollowed }: Prop
           placeholder="https://example.com（サイトかRSSのURL）"
           aria-label="サイトのURL"
           disabled={full}
-          className="w-full rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-[15px] text-zinc-100 placeholder:text-zinc-500 focus:border-sky-300/40 focus:outline-none disabled:opacity-50"
+          className="w-full rounded-lg border border-line bg-white/[0.04] px-4 py-3 text-[15px] text-zinc-100 placeholder:text-zinc-500 focus:border-gold-300/40 focus:outline-none disabled:opacity-50"
         />
         <div className="flex gap-2">
           <input
@@ -81,13 +85,13 @@ export function FeedsSheet({ open, onClose, feeds, proposals, onFollowed }: Prop
             aria-label="表示名"
             maxLength={60}
             disabled={full}
-            className="min-w-0 flex-1 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-[15px] text-zinc-100 placeholder:text-zinc-500 focus:border-sky-300/40 focus:outline-none disabled:opacity-50"
+            className="min-w-0 flex-1 rounded-lg border border-line bg-white/[0.04] px-4 py-3 text-[15px] text-zinc-100 placeholder:text-zinc-500 focus:border-gold-300/40 focus:outline-none disabled:opacity-50"
           />
           <motion.button
             type="submit"
             whileTap={{ scale: 0.95 }}
             disabled={!url.trim() || busy || full}
-            className="flex shrink-0 items-center gap-1.5 rounded-2xl bg-sky-300/90 px-5 text-sm font-semibold text-zinc-950 transition-opacity disabled:opacity-40"
+            className="flex shrink-0 items-center gap-1.5 rounded-lg bg-gold-400 px-5 text-sm font-semibold text-zinc-950 transition-opacity disabled:opacity-40"
           >
             {busy ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
             {busy ? "確認中" : "追加"}
@@ -101,7 +105,7 @@ export function FeedsSheet({ open, onClose, feeds, proposals, onFollowed }: Prop
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
-              className="flex items-start gap-2 overflow-hidden text-xs leading-relaxed text-amber-200/90"
+              className="flex items-start gap-2 overflow-hidden text-xs leading-relaxed text-shu-200/90"
             >
               <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
               {error}
@@ -132,7 +136,7 @@ export function FeedsSheet({ open, onClose, feeds, proposals, onFollowed }: Prop
           {feeds.count}件{feeds.usingSample && "（ひな形）"}
         </span>
         {remaining <= NEAR_LIMIT && (
-          <span className={full ? "text-amber-300" : "text-zinc-400"}>
+          <span className={full ? "text-shu-300" : "text-zinc-400"}>
             {full ? `上限の${feeds.max}件に達しています` : `あと${remaining}件まで追加できます`}
           </span>
         )}
@@ -155,15 +159,15 @@ export function FeedsSheet({ open, onClose, feeds, proposals, onFollowed }: Prop
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, x: 40 }}
-                className="relative overflow-hidden rounded-2xl border border-sky-300/10 bg-sky-300/[0.04] px-4 py-3"
+                className="relative overflow-hidden rounded-lg border border-gold-300/10 bg-gold-300/[0.04] px-4 py-3"
               >
                 <div className={`flex items-center gap-3 ${removing ? "opacity-40" : ""}`}>
-                  <Rss className="size-4 shrink-0 text-sky-300/70" />
+                  <Rss className="size-4 shrink-0 text-gold-300/70" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium text-zinc-100">{f.name}</p>
-                    <p className="flex items-center gap-1.5 truncate text-xs text-zinc-500">
+                    <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-zinc-500">
                       {/* 表示名がドメインのままなら2回は出さない */}
-                      {f.name !== f.host && <span className="truncate">{f.host}</span>}
+                      {f.name !== f.host && <span className="max-w-full truncate">{f.host}</span>}
                       {badge && (
                         <span className={`shrink-0 rounded-full px-1.5 py-px text-[10px] font-medium ${badge.className}`}>
                           {badge.label}
@@ -172,7 +176,7 @@ export function FeedsSheet({ open, onClose, feeds, proposals, onFollowed }: Prop
                       <span className="shrink-0 tabular-nums">{f.name !== f.host || badge ? "· " : ""}表示中 {f.candidates}件</span>
                       {f.stats && (
                         <span
-                          className={`shrink-0 tabular-nums ${f.stats.lowPostsHighInterest ? "text-amber-200/80" : ""}`}
+                          className={`shrink-0 tabular-nums ${f.stats.lowPostsHighInterest ? "text-shu-200/80" : ""}`}
                           title="直近30日の投稿数と関心度"
                         >
                           · 30日 {f.stats.posts}件{f.stats.interest !== null && ` · 関心 ${f.stats.interest}`}
@@ -180,12 +184,13 @@ export function FeedsSheet({ open, onClose, feeds, proposals, onFollowed }: Prop
                       )}
                     </p>
                   </div>
+                  {!removing && <MoveButton feed={f.url} name={f.name} to="follow" mover={mover} />}
                   {!removing && (
                     <button
                       type="button"
                       onClick={() => feeds.remove(f.url)}
                       aria-label={`${f.name} の購読をやめる`}
-                      className="rounded-full p-2 text-zinc-500 transition-colors hover:bg-white/5 hover:text-rose-300"
+                      className="rounded-full p-2 text-zinc-500 transition-colors hover:bg-white/5 hover:text-shu-300"
                     >
                       <Trash2 className="size-4" />
                     </button>
@@ -207,7 +212,7 @@ export function FeedsSheet({ open, onClose, feeds, proposals, onFollowed }: Prop
                       initial={{ scaleX: 1 }}
                       animate={{ scaleX: 0 }}
                       transition={{ duration: UNDO_MS / 1000, ease: "linear" }}
-                      className="absolute bottom-0 left-0 h-0.5 w-full origin-left bg-rose-300/60"
+                      className="absolute bottom-0 left-0 h-0.5 w-full origin-left bg-shu-300/60"
                     />
                   </>
                 )}
@@ -219,6 +224,7 @@ export function FeedsSheet({ open, onClose, feeds, proposals, onFollowed }: Prop
           <li className="py-6 text-center text-sm text-zinc-500">購読しているフィードはありません</li>
         )}
       </ul>
+      <MoveNotice mover={mover} />
     </BottomSheet>
   );
 }

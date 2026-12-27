@@ -46,7 +46,11 @@ export function CategoryTabs({ tabs, active, onChange, counts }: Props) {
   const label = (key: TabKey) => FIXED_LABELS[key] ?? meta(key).label;
   const navRef = useActiveChipIntoView(active);
   return (
-    <nav ref={navRef} aria-label="カテゴリ" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+    <nav
+      ref={navRef}
+      aria-label="カテゴリ"
+      className="no-scrollbar -mx-4 flex gap-5 overflow-x-auto border-b border-line px-4"
+    >
       {tabs.map((key) => {
         const isActive = key === active;
         const count = counts?.[key];
@@ -57,32 +61,30 @@ export function CategoryTabs({ tabs, active, onChange, counts }: Props) {
             onClick={() => onChange(key)}
             aria-pressed={isActive}
             data-active={isActive || undefined}
-            className={`relative flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition-colors ${
-              isActive ? "text-zinc-950" : "text-zinc-400 hover:text-zinc-200"
+            className={`relative flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-medium transition-colors ${
+              isActive ? "text-gold-300" : "text-zinc-400 hover:text-zinc-200"
             }`}
           >
-            {isActive && (
-              <motion.span
-                layoutId="category-pill"
-                className="absolute inset-0 rounded-full bg-zinc-100"
-                transition={{ type: "spring", stiffness: 420, damping: 34 }}
-              />
-            )}
-            {key === "saved" && <Bookmark className="relative z-10 size-3.5" />}
-            {key === "later" && <Clock className="relative z-10 size-3.5" />}
-            <span className="relative z-10">{label(key)}</span>
-            {count !== undefined && count > 0 && (
-              <span
-                className={`relative z-10 min-w-5 rounded-full px-1.5 text-center text-[11px] tabular-nums ${
-                  isActive ? "bg-zinc-950/10" : "bg-white/10"
-                }`}
-              >
-                {count}
-              </span>
-            )}
+            {isActive && <TabUnderline id="category-pill" />}
+            {key === "saved" && <Bookmark className="size-3.5" />}
+            {key === "later" && <Clock className="size-3.5" />}
+            {label(key)}
+            {count !== undefined && count > 0 && <span className="text-xs tabular-nums opacity-80">{count}</span>}
           </button>
         );
       })}
     </nav>
+  );
+}
+
+/** 選択中のタブの下線。筆で引いたように両端を細くし、選んだタブへ滑って移る */
+export function TabUnderline({ id }: { id: string }) {
+  return (
+    <motion.span
+      aria-hidden
+      layoutId={id}
+      className="absolute inset-x-0 bottom-0 h-[3px] rounded-[100%_60%_0_0/100%_100%_0_0] bg-gold-300"
+      transition={{ type: "spring", stiffness: 420, damping: 34 }}
+    />
   );
 }

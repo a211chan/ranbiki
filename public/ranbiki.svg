@@ -2,9 +2,9 @@
   <!-- 三段重ね蘭引マーク。形状は src/lib/ranbikiMark.ts と同一 -->
   <defs>
     <linearGradient id="g" x1="8" y1="12" x2="54" y2="52" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#A7F3D0"/>
-      <stop offset="0.5" stop-color="#BFE3F0"/>
-      <stop offset="1" stop-color="#C4B5FD"/>
+      <stop offset="0" stop-color="#F4E2BC"/>
+      <stop offset="0.5" stop-color="#E0B15E"/>
+      <stop offset="1" stop-color="#D3973E"/>
     </linearGradient>
   </defs>
   <g stroke="url(#g)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">

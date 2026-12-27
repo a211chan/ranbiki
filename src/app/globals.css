@@ -2,34 +2,50 @@
 
 @theme inline {
   --font-sans: var(--font-noto-sans-jp), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-noto-serif-jp), "Hiragino Mincho ProN", "Yu Mincho", serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
 /*
- * 夜向けディム: 真っ白・真っ黒を避けるため、zinc を生成り寄りの灰に置き換える。
- * 50〜600 は文字、950 は明るい面に載せる濃い文字に使う（docs/DESIGN.md 2章）。
+ * 藍×琥珀の夜モード。色はここで一度だけ決め、画面側は役割の名前で使う（docs/DESIGN.md 2章）。
+ * zinc は文字の濃淡として、真っ白を避けた生成り寄りの灰に置き換えている。
  */
 @theme {
-  --color-zinc-50: #edeae3;
-  --color-zinc-100: #e6e3dc;
-  --color-zinc-200: #dcd9d1;
-  --color-zinc-300: #c9c5bd;
-  --color-zinc-400: #aaa79f;
-  --color-zinc-500: #8f8d87;
-  --color-zinc-600: #75736e;
-  --color-zinc-950: #1d1e24;
+  /* 藍: 背景・面・罫線 */
+  --color-ink: #141d26;
+  --color-surface: #1b2530;
+  --color-raised: #243140;
+  --color-line: #324150;
+  /* 琥珀: 選択中・主ボタン・関心度・注目ポイント */
+  --color-gold-100: #f4e2bc;
+  --color-gold-200: #ebcb8f;
+  --color-gold-300: #e0b15e;
+  --color-gold-400: #d3973e;
+  --color-gold-500: #8a7144;
+  /* 朱: 関心度の印（400）と、失敗・注意の文字（100〜300） */
+  --color-shu-100: #f6d3c6;
+  --color-shu-200: #eda893;
+  --color-shu-300: #e58a74;
+  --color-shu-400: #e0664f;
+  /* 生成り: 文字。950 は琥珀の面に載せる濃い文字 */
+  --color-zinc-50: #f3ebda;
+  --color-zinc-100: #eae1cf;
+  --color-zinc-200: #ddd6c7;
+  --color-zinc-300: #c5c1b7;
+  --color-zinc-400: #a3a7a9;
+  --color-zinc-500: #8d949a;
+  --color-zinc-600: #858e96;
+  --color-zinc-950: #141d26;
 }
 
 :root {
   color-scheme: dark;
-  --bg: #25262d;
-  --surface: #2e3039;
 }
 
 html,
 body {
-  background-color: var(--bg);
-  color: #dcd9d1;
+  background-color: var(--color-ink);
+  color: var(--color-zinc-200);
 }
 
 body {
@@ -37,21 +53,89 @@ body {
   overscroll-behavior-y: none;
 }
 
-/* ごく弱いアンビエント光（夜に光らせすぎない） */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(60% 40% at 0% 0%, rgb(99 102 241 / 0.05), transparent 70%),
-    radial-gradient(70% 45% at 50% 110%, rgb(56 189 248 / 0.03), transparent 70%);
-}
-
 .no-scrollbar {
   scrollbar-width: none;
 }
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/*
+ * 蒸留の一滴（DistillCard.tsx）。凝縮 0〜0.9s → 落下 0.9〜1.4s → 波紋 1.4〜1.8s → カード 1.8〜2.6s。
+ * 端末の負荷を抑えるため transform と opacity だけを動かす。再生速度は playbackRate で変えるので、ここは等速の値だけを書く。
+ */
+.distill-fall {
+  animation: distill-fall 0.5s cubic-bezier(0.55, 0, 1, 0.45) 0.9s both;
+}
+.distill-swell {
+  transform-origin: 0 0;
+  animation:
+    distill-swell 0.9s ease-out both,
+    distill-hide 0.01s linear 1.4s forwards;
+}
+.distill-wobble {
+  transform-origin: 0 0;
+  animation: distill-wobble 0.9s ease-in-out both;
+}
+.distill-ghost {
+  opacity: 0;
+  animation: distill-ghost 0.5s linear 0.9s;
+}
+.distill-ripple {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: distill-ripple 0.32s ease-out 1.4s;
+}
+.distill-card {
+  animation: distill-card 0.8s cubic-bezier(0.22, 1, 0.36, 1) 1.8s both;
+}
+@keyframes distill-swell {
+  from { transform: scale(0); }
+}
+@keyframes distill-wobble {
+  0%, 100% { transform: rotate(0); }
+  30% { transform: rotate(5deg); }
+  60% { transform: rotate(-4deg); }
+  85% { transform: rotate(2deg); }
+}
+@keyframes distill-fall {
+  to { transform: translateY(80px) scaleY(1.12); }
+}
+@keyframes distill-hide {
+  to { opacity: 0; }
+}
+@keyframes distill-ghost {
+  0%, 20% { opacity: 0; }
+  50%, 90% { opacity: var(--ghost); }
+  100% { opacity: 0; }
+}
+@keyframes distill-ripple {
+  from { opacity: 0.7; transform: scale(0.1); }
+  to { opacity: 0; transform: scale(1); }
+}
+/* 見せる一滴が無いときは、雫を管の先に留めたままにする */
+.distill-idle :is(.distill-fall, .distill-swell, .distill-ghost, .distill-ripple) {
+  animation: none;
+}
+/* 差し替え画像の端を背景になじませる（背景を抜いていない画像でも、四角い境目を見せない） */
+.still-image {
+  mask-image:
+    linear-gradient(to right, transparent, #000 6%, #000 94%, transparent),
+    linear-gradient(to bottom, transparent, #000 6%, #000 94%, transparent);
+  mask-composite: intersect;
+}
+/* 現れるまでは見えないボタンを押せないよう、visibility も切り替える */
+@keyframes distill-card {
+  from { opacity: 0; visibility: hidden; transform: translateY(28px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .distill-replay,
+  .distill-fall {
+    display: none;
+  }
+  .distill-ripple,
+  .distill-card {
+    animation: none;
+  }
 }

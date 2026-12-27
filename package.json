@@ -1,6 +1,6 @@
 {
   "name": "ranbiki",
-  "version": "0.1.0",
+  "version": "2.0.8",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -8,6 +8,9 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
+    "test": "npm run test:web && npm run test:batch",
+    "test:web": "node --test tests/*.test.mjs",
+    "test:batch": "PY=.venv/bin/python; [ -x $PY ] || PY=python3; $PY -m unittest discover -s tests",
     "service:install": "scripts/launchd/service.sh install",
     "service:restart": "scripts/launchd/service.sh restart",
     "service:status": "scripts/launchd/service.sh status",

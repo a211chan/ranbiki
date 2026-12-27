@@ -56,9 +56,27 @@ export function useWatchlist() {
     }
   }, []);
 
+  /** 新着の通知をサイトごとに切り替える。保存できなければ元の表示に戻す */
+  const setNotify = useCallback(async (id: string, notify: boolean): Promise<boolean> => {
+    const apply = (value: boolean) => setSites((prev) => prev.map((s) => (s.id === id ? { ...s, notify: value } : s)));
+    apply(notify);
+    try {
+      const res = await apiFetch("/api/watchlist", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, notify }),
+      });
+      if (res.ok) return true;
+    } catch {
+      /* 下で元に戻す */
+    }
+    apply(!notify);
+    return false;
+  }, []);
+
   const feeds = useMemo(() => new Set(sites.map((s) => s.feed)), [sites]);
 
-  return { sites, feeds, add, remove, reload };
+  return { sites, feeds, add, remove, setNotify, reload };
 }
 
 export type Watchlist = ReturnType<typeof useWatchlist>;

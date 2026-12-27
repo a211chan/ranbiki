@@ -1,30 +1,36 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Droplets, ListPlus, Loader2, RefreshCw, Settings, WifiOff } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { ListPlus, Loader2, RefreshCw, WifiOff } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import type { ArtFiles } from "@/lib/art";
 import { relativeTime } from "@/lib/format";
+import { RELEASE } from "@/lib/release";
 import type { Article, ArticlesFile, CategoryDef, FetchStatus } from "@/lib/types";
-import { Dock, type View } from "./Dock";
+import { DistillCard } from "./DistillCard";
+import { Dock, type DockView, type ListView, type View } from "./Dock";
 import { Feed } from "./Feed";
 import { FetchBanner, type BannerState } from "./FetchBanner";
-import { RanbikiLogo } from "./RanbikiLogo";
+import { ListSwitch } from "./ListSwitch";
+import { RanbikiLogo, StillMark } from "./RanbikiLogo";
 import { Reader } from "./Reader";
 import { CategoryProvider } from "./CategoryContext";
 import { TuneChat } from "./TuneChat";
 import { describeProgress, useFetchJob, type FetchOutcome } from "./useFetchJob";
+import { useDistillDrop } from "./useDistillDrop";
 import { useSessionTracker } from "./useSessionTracker";
 import { useTuneSession } from "./useTuneSession";
 import { useUserState } from "./useUserState";
 import { useWatchlist } from "./useWatchlist";
-import { SettingsSheet } from "./SettingsSheet";
+import { SettingsView } from "./SettingsView";
 import { WatchlistSheet } from "./WatchlistSheet";
 import { FeedsSheet } from "./FeedsSheet";
 import { useFeeds } from "./useFeeds";
+import { useSourceMove } from "./useSourceMove";
 import { useProposals } from "./useProposals";
 import { apiFetch, checkConnection, onReconnect, useOffline } from "./connection";
 
-const VIEW_ORDER: readonly View[] = ["feed", "reader", "tune"];
+const VIEW_ORDER: readonly View[] = ["feed", "reader", "tune", "archive", "settings"];
 
 const pageVariants = {
   enter: (dir: 1 | -1) => ({ opacity: 0, x: dir * 48 }),
@@ -34,10 +40,17 @@ const pageVariants = {
 
 const NO_CATEGORIES: CategoryDef[] = [];
 
-export function AppShell() {
+/** 「12月26日 朝」。どの更新の記事を見ているかを示す */
+function editionLabel(iso: string): string {
+  const d = new Date(iso);
+  const h = d.getHours();
+  return `${d.getMonth() + 1}月${d.getDate()}日 ${h < 11 ? "朝" : h < 17 ? "昼" : "夜"}`;
+}
+
+export function AppShell({ art }: { art: ArtFiles }) {
   const [view, setViewState] = useState<View>("feed");
   // 画面切り替えの向き（右隣へ = 1）。スライドの向きに使う。
-  // 画面はドックのタップで切り替える（横スワイプは各画面のタブ切り替えに使う）
+  // 画面は下のメニューのタップで切り替える（横スワイプは各画面のタブ切り替えに使う）
   const [direction, setDirection] = useState<1 | -1>(1);
   const setView = useCallback(
     (next: View) => {
@@ -47,6 +60,31 @@ export function AppShell() {
     },
     [view],
   );
+  // フォローの新着の通知（/#follow）から来たら、フォローを開く。開いたままの画面には sw.js が知らせる
+  useEffect(() => {
+    const go = (hash: unknown) => {
+      if (hash === "#follow") setView("reader");
+    };
+    const onMessage = (e: MessageEvent) => {
+      if (e.data?.type === "ranbiki-open") go(e.data.hash);
+    };
+    navigator.serviceWorker?.addEventListener("message", onMessage);
+    if (window.location.hash === "#follow") {
+      // 読み直したときに毎回フォローへ戻らないよう、URL からは消しておく
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+      go("#follow");
+    }
+    return () => navigator.serviceWorker?.removeEventListener("message", onMessage);
+  }, [setView]);
+  // 「一覧」は、最後に見ていたほう（フィードかフォロー）に戻る。すでに一覧にいるときは先頭へ戻し、上の切り替えに届くようにする
+  const [lastList, setLastList] = useState<ListView>("feed");
+  if ((view === "feed" || view === "reader") && view !== lastList) setLastList(view);
+  const onDock = (next: DockView) => {
+    if (next !== "list") return setView(next);
+    if (view !== lastList) return setView(lastList);
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
+  };
   const [data, setData] = useState<ArticlesFile | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<BannerState>(null);
@@ -55,11 +93,26 @@ export function AppShell() {
   const feeds = useFeeds();
   const proposals = useProposals();
   // しばらく離れて戻ったら閲覧をやり直し、記事の見え方（保留・見送りなど）を取り直す
-  const tracker = useSessionTracker(user.refresh);
+  const { refresh: refreshState } = user;
+  const { drop, empty: noDrop, dismiss: dismissDrop, check: checkDrop, show: showDrop } = useDistillDrop();
+  const onNewSession = useCallback(() => {
+    void refreshState();
+    void checkDrop();
+  }, [refreshState, checkDrop]);
+  const tracker = useSessionTracker(onNewSession);
   const onSeen = tracker.markSeen;
+  const openDropOriginal = (a: Article) => {
+    dismissDrop();
+    tracker.markOpened(a.id);
+    user.markOpened(a.id);
+    user.recordClick(a.id);
+  };
+  const laterDrop = (a: Article) => {
+    dismissDrop();
+    if (!user.laterIds.has(a.id)) user.toggleLater(a);
+  };
   const [watchOpen, setWatchOpen] = useState(false);
   const [feedsOpen, setFeedsOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const [readerItems, setReaderItems] = useState<Article[] | null>(null);
   const [readerError, setReaderError] = useState<string | null>(null);
@@ -95,16 +148,15 @@ export function AppShell() {
   // Mac mini に届かない間はキャッシュを表示し、つながり直したら最新を読み直す
   const offline = useOffline();
   const [checking, setChecking] = useState(false);
-  const refreshUser = user.refresh;
   const reloadWatchlist = watchlist.reload;
   useEffect(
     () =>
       onReconnect(() => {
         void load();
-        void refreshUser();
+        void refreshState();
         void reloadWatchlist();
       }),
-    [load, refreshUser, reloadWatchlist],
+    [load, refreshState, reloadWatchlist],
   );
   const retryConnection = async () => {
     setChecking(true);
@@ -165,6 +217,19 @@ export function AppShell() {
     void job.start();
   };
 
+  // 購読フィードとフォローの間で移したら両方の一覧を読み直し、シートを閉じたときに記事を取り直す（実行中なら次回の取得で反映）
+  const reloadFeeds = feeds.reload;
+  const reloadSources = useCallback(
+    () => Promise.all([reloadFeeds(), reloadWatchlist()]),
+    [reloadFeeds, reloadWatchlist],
+  );
+  const mover = useSourceMove({
+    onMoved: reloadSources,
+    onRefetch: () => {
+      if (!job.running) startFetch();
+    },
+  });
+
   // 新しいカテゴリで記事を振り分け直す（実行中なら次回の取得で反映）
   const refetchForCategories = () => {
     if (!job.running) startFetch();
@@ -186,63 +251,66 @@ export function AppShell() {
     [data, watchlist.feeds],
   );
 
-  const subtitle =
-    view === "feed"
-      ? feedData?.generated_at
-        ? `${relativeTime(feedData.generated_at)}に蒸留 · ${feedData.articles.length}件`
-        : "あなたのためのニュース蒸留器"
-      : view === "reader"
-        ? `フォロー中 ${watchlist.sites.length}サイト`
-        : "嗜好をチューニング";
+  const openFeeds = () => {
+    void proposals.reload();
+    setFeedsOpen(true);
+  };
+  const fetchButton = (
+    <IconButton label="ニュースを取得" onClick={startFetch} disabled={job.running}>
+      {job.running ? <Loader2 className="size-5 animate-spin" /> : <RefreshCw className="size-5" />}
+    </IconButton>
+  );
+  const inList = view === "feed" || view === "reader";
 
   return (
     <CategoryProvider categories={data?.categories ?? NO_CATEGORIES}>
-      <div
-        className="relative mx-auto min-h-dvh w-full max-w-xl overflow-x-clip px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-32"
-      >
-        <header className="flex items-end justify-between pb-3">
-          <div>
-            <h1 aria-label="Ranbiki 蘭引">
-              <RanbikiLogo />
+      <div className="relative mx-auto min-h-dvh w-full max-w-xl overflow-x-clip px-4 pt-[env(safe-area-inset-top)] pb-[calc(6rem+env(safe-area-inset-bottom))]">
+        <header className="-mx-4 flex min-h-18 items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3">
+          {view === "tune" ? (
+            <div className="flex items-center gap-2.5">
+              <StillMark className="size-10 shrink-0 text-gold-100" />
+              <h1 className="font-serif text-lg leading-tight font-semibold text-gold-100">AIチューニング（調律）</h1>
+            </div>
+          ) : (
+            <h1 aria-label={`Ranbiki 蘭引${view === "settings" ? " 設定" : view === "archive" ? " 書庫" : ""}`}>
+              <RanbikiLogo screen={view === "settings" ? "設定" : view === "archive" ? "書庫" : undefined} />
             </h1>
-            <p className="mt-0.5 text-xs text-zinc-500">{subtitle}</p>
-          </div>
-          <div className="flex items-center gap-2">
-            {view === "reader" && (
-              <motion.button
-                type="button"
-                onClick={() => setWatchOpen(true)}
-                whileTap={{ scale: 0.94 }}
-                aria-label="フォローするサイトの管理"
-                className="relative rounded-full border border-amber-200/20 bg-amber-200/[0.07] p-2.5 text-amber-100 transition-colors hover:bg-amber-200/15"
-              >
-                <ListPlus className="size-4" />
-              </motion.button>
-            )}
-            {view !== "tune" && (
-              <motion.button
-                type="button"
-                onClick={startFetch}
-                disabled={job.running}
-                whileTap={{ scale: 0.94 }}
-                aria-label="ニュースを取得"
-                className="flex items-center gap-1.5 rounded-full border border-violet-300/20 bg-violet-300/10 px-4 py-2 text-sm font-medium text-violet-100 transition-colors hover:bg-violet-300/15 disabled:opacity-60"
-              >
-                {job.running ? <Loader2 className="size-4 animate-spin" /> : <Droplets className="size-4" />}
-                {job.running ? "取得中" : "取得"}
-              </motion.button>
-            )}
-            <motion.button
-              type="button"
-              onClick={() => setSettingsOpen(true)}
-              whileTap={{ scale: 0.94 }}
-              aria-label="設定"
-              className="rounded-full border border-white/10 bg-white/[0.05] p-2.5 text-zinc-300 transition-colors hover:bg-white/10 hover:text-zinc-100"
-            >
-              <Settings className="size-4" />
-            </motion.button>
-          </div>
+          )}
+          {inList ? (
+            <div className="flex items-center gap-1">
+              {generatedAt && (
+                <span
+                  title={`${relativeTime(generatedAt)}に蒸留`}
+                  className="text-xs whitespace-nowrap text-zinc-400 tabular-nums"
+                >
+                  {editionLabel(generatedAt)}
+                </span>
+              )}
+              {view === "reader" && (
+                <IconButton label="フォローするサイトの管理" onClick={() => setWatchOpen(true)}>
+                  <ListPlus className="size-5" />
+                </IconButton>
+              )}
+              {fetchButton}
+            </div>
+          ) : (
+            view === "settings" ? (
+              <p className="shrink-0 text-[11px] text-zinc-400 tabular-nums">
+                <span className="font-serif text-xs font-semibold text-gold-300">{RELEASE.name}</span> {RELEASE.version}
+              </p>
+            ) : view === "tune" ? (
+              <span className="flex shrink-0 items-center gap-1.5 rounded-md bg-raised px-2.5 py-1.5 text-[11px] text-zinc-200">
+                <span aria-hidden className={`size-1.5 rounded-full ${offline ? "bg-shu-300" : "bg-emerald-400"}`} />
+                Mac mini {offline ? "未接続" : "接続中"}
+              </span>
+            ) : null
+          )}
         </header>
+
+        {inList && (
+          <ListSwitch view={view} onChange={setView} siteCount={watchlist.sites.length || null} />
+        )}
+        {!inList && <div className="h-4" />}
 
         <AnimatePresence>
           {offline && (
@@ -255,11 +323,11 @@ export function AppShell() {
               transition={{ type: "spring", stiffness: 320, damping: 32 }}
               className="overflow-hidden"
             >
-              <div className="mb-3 flex items-center gap-3 rounded-2xl border border-sky-300/20 bg-sky-300/[0.07] px-4 py-3 text-sm text-sky-100 backdrop-blur-xl">
+              <div className="mb-3 flex items-center gap-3 rounded-lg border border-shu-300/30 bg-shu-300/[0.07] px-4 py-3 text-sm text-shu-100">
                 <WifiOff className="size-4 shrink-0" />
                 <p className="min-w-0 flex-1 leading-snug">
                   Mac mini に接続できません
-                  <span className="block text-xs text-sky-100/60">
+                  <span className="block text-xs text-shu-100/80">
                     Tailscale がオンか確認してください。いまは前回読み込んだ内容を表示しています。
                   </span>
                 </p>
@@ -289,8 +357,10 @@ export function AppShell() {
             exit="exit"
             transition={{ duration: 0.2, ease: "easeOut" }}
           >
-            {view === "feed" ? (
+            {view === "feed" || view === "archive" ? (
               <Feed
+                archive={view === "archive"}
+                emptyArt={art["archive-empty"]}
                 data={feedData}
                 error={error}
                 user={user}
@@ -308,6 +378,14 @@ export function AppShell() {
                 onOpened={tracker.markOpened}
                 onManage={() => setWatchOpen(true)}
               />
+            ) : view === "settings" ? (
+              <SettingsView
+                onFetchNow={startFetch}
+                fetchRunning={job.running}
+                onManageFollows={() => setWatchOpen(true)}
+                proposalCount={proposals.pending.length}
+                onManageFeeds={openFeeds}
+              />
             ) : (
               <TuneChat
                 session={tune}
@@ -316,39 +394,43 @@ export function AppShell() {
                 onFeedsChanged={feeds.reload}
                 proposalCount={proposals.pending.length}
                 proposals={proposals}
-                onManageFeeds={() => {
-                  void proposals.reload();
-                  setFeedsOpen(true);
-                }}
+                onManageFeeds={openFeeds}
                 onCategoriesChanged={refetchForCategories}
               />
             )}
           </motion.main>
         </AnimatePresence>
 
-        <Dock view={view} onChange={setView} badges={{ tune: tune.unread || proposals.prefsPending.length > 0 }} />
-
-        <SettingsSheet
-          open={settingsOpen}
-          onClose={() => setSettingsOpen(false)}
-          onFetchNow={startFetch}
-          fetchRunning={job.running}
-          onManageFollows={() => {
-            setSettingsOpen(false);
-            setWatchOpen(true);
-          }}
-          proposalCount={proposals.pending.length}
-          onManageFeeds={() => {
-            setSettingsOpen(false);
-            void proposals.reload();
-            setFeedsOpen(true);
-          }}
+        <Dock
+          view={view}
+          onChange={onDock}
+          onDistill={() => void showDrop()}
+          badges={{ tune: tune.unread || proposals.prefsPending.length > 0 }}
         />
+
+        {(drop || noDrop) && (
+          <DistillCard
+            drop={drop}
+            empty={noDrop}
+            image={art["ranbiki-hero"]}
+            later={!!drop && user.laterIds.has(drop.article.id)}
+            onSkip={() => {
+              dismissDrop();
+              setView(lastList);
+            }}
+            onLater={laterDrop}
+            onOpenOriginal={openDropOriginal}
+          />
+        )}
 
         <WatchlistSheet
           open={watchOpen}
-          onClose={() => setWatchOpen(false)}
+          onClose={() => {
+            setWatchOpen(false);
+            mover.flush();
+          }}
           watchlist={watchlist}
+          mover={mover}
           onAdded={() => {
             // 登録したサイトの記事をすぐ取り込む（実行中なら次回の取得で反映）
             if (!job.running) startFetch();
@@ -357,12 +439,41 @@ export function AppShell() {
 
         <FeedsSheet
           open={feedsOpen}
-          onClose={() => setFeedsOpen(false)}
+          onClose={() => {
+            setFeedsOpen(false);
+            mover.flush();
+          }}
           feeds={feeds}
           proposals={proposals}
+          mover={mover}
           onFollowed={watchlist.reload}
         />
       </div>
     </CategoryProvider>
+  );
+}
+
+function IconButton({
+  label,
+  onClick,
+  disabled,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <motion.button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      whileTap={{ scale: 0.92 }}
+      aria-label={label}
+      className="grid size-11 place-items-center rounded-lg text-zinc-300 transition-colors hover:text-zinc-50 disabled:opacity-60"
+    >
+      {children}
+    </motion.button>
   );
 }

@@ -3,12 +3,12 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { Clock, History, Rss, Star } from "lucide-react";
 import { Fragment, useMemo, useRef, useState } from "react";
-import { rgba } from "@/lib/categories";
 import { useCategories } from "./CategoryContext";
 import { relativeTime } from "@/lib/format";
 import type { Article } from "@/lib/types";
 import { ArticleSheet } from "./ArticleSheet";
-import { useActiveChipIntoView } from "./CategoryTabs";
+import { CategoryPill } from "./CategoryPill";
+import { TabUnderline, useActiveChipIntoView } from "./CategoryTabs";
 import { SwipeHint, useSwipeHint } from "./SwipeHint";
 import { useSeen } from "./useSeen";
 import { useTabSwipe } from "./useTabSwipe";
@@ -179,7 +179,7 @@ export function Reader({ items, error, user, watchlist, onSeen, onOpened, onMana
         <button
           type="button"
           onClick={onManage}
-          className="flex items-center gap-1.5 rounded-full bg-amber-200/90 px-5 py-2.5 text-sm font-semibold text-zinc-950"
+          className="flex items-center gap-1.5 rounded-lg bg-gold-400 px-5 py-2.5 text-sm font-semibold text-zinc-950"
         >
           <Star className="size-4" />
           サイトをフォロー
@@ -202,8 +202,8 @@ export function Reader({ items, error, user, watchlist, onSeen, onOpened, onMana
 
   return (
     <div {...swipe} className="min-h-[70dvh]">
-      <div className="sticky top-0 z-20 -mx-4 bg-gradient-to-b from-[#25262D] via-[#25262D]/90 to-transparent px-4 pt-2 pb-3">
-        <nav ref={navRef} aria-label="サイト" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+      <div className="sticky top-0 z-20 -mx-4 mb-4 bg-ink px-4 pt-[env(safe-area-inset-top)]">
+        <nav ref={navRef} aria-label="サイト" className="no-scrollbar -mx-4 flex gap-5 overflow-x-auto border-b border-line px-4">
           {chips.map((c) => {
             const active = c.key === site;
             return (
@@ -213,17 +213,11 @@ export function Reader({ items, error, user, watchlist, onSeen, onOpened, onMana
                 onClick={() => changeSite(c.key)}
                 aria-pressed={active}
                 data-active={active || undefined}
-                className={`relative flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition-colors ${
-                  active ? "text-zinc-950" : "text-zinc-400 hover:text-zinc-200"
+                className={`relative flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-medium transition-colors ${
+                  active ? "text-gold-300" : "text-zinc-400 hover:text-zinc-200"
                 }`}
               >
-                {active && (
-                  <motion.span
-                    layoutId="reader-pill"
-                    className="absolute inset-0 rounded-full bg-amber-100/90 shadow-[0_0_24px_rgb(253_230_138/0.3)]"
-                    transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                  />
-                )}
+                {active && <TabUnderline id="reader-pill" />}
                 {c.key === LATER && <Clock className="relative z-10 size-3.5" />}
                 <span className="relative z-10 max-w-40 truncate">{c.label}</span>
               </button>
@@ -241,7 +235,7 @@ export function Reader({ items, error, user, watchlist, onSeen, onOpened, onMana
       ) : items === null ? (
         <div className="space-y-2" aria-hidden>
           {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="h-24 animate-pulse rounded-2xl bg-white/[0.04]" />
+            <div key={i} className="h-24 animate-pulse rounded-lg bg-white/[0.04]" />
           ))}
         </div>
       ) : visible.length === 0 && resurfaced.length === 0 ? (
@@ -264,7 +258,7 @@ export function Reader({ items, error, user, watchlist, onSeen, onOpened, onMana
               <section className="mb-6">
                 <motion.h2
                   variants={rowVariants}
-                  className="mb-2 flex items-center gap-1.5 px-1 text-xs font-semibold text-violet-200/80"
+                  className="mb-2 flex items-center gap-1.5 px-1 text-xs font-semibold text-gold-200/80"
                 >
                   <History className="size-3.5" />
                   読みそびれたかも
@@ -345,18 +339,13 @@ function ReaderRow({
         whileTap={{ scale: 0.98 }}
         onClick={() => onOpen(article)}
         aria-label={article.title}
-        className="flex w-full flex-col rounded-2xl border border-white/[0.06] bg-white/[0.03] px-4 py-3 text-left backdrop-blur-xl transition-colors hover:bg-white/[0.05]"
+        className="flex w-full flex-col rounded-lg border border-line bg-surface px-4 py-3 text-left transition-colors hover:bg-raised"
       >
         <span className="flex w-full items-center gap-2 text-[11px] text-zinc-500">
           {showSite && <span className="truncate text-zinc-400">{article.source}</span>}
           <span className="shrink-0">{relativeTime(article.published)}</span>
-          {later && <Clock aria-hidden className="size-3 shrink-0 text-violet-200" />}
-          <span
-            className="ml-auto shrink-0 rounded-full px-1.5 py-0.5"
-            style={{ background: rgba(meta.rgb, 0.12), color: rgba(meta.rgb, 0.85) }}
-          >
-            {meta.label}
-          </span>
+          {later && <Clock aria-hidden className="size-3 shrink-0 text-gold-200" />}
+          <CategoryPill meta={meta} className="ml-auto" />
         </span>
         <span
           className={`mt-1 block text-[15px] font-semibold leading-snug ${opened ? "text-zinc-300" : "text-zinc-50"}`}

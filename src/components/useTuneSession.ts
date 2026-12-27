@@ -53,7 +53,7 @@ function toHistory(messages: TuneMessage[]): ChatMessage[] {
 
 /**
  * チューニングの会話。AppShell で持ち、チューニング画面を離れても会話と返答待ちを続ける。
- * 返答が別の画面にいる間に届いたら unread を立てる（ドックに印を出す）
+ * 返答が別の画面にいる間に届いたら unread を立てる（下のメニューに印を出す）
  */
 export function useTuneSession({
   active,

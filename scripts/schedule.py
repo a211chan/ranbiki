@@ -33,7 +33,9 @@ RUNNER = ROOT / "scripts" / "run_fetch.sh"
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fetch_news import DEFAULT_MODEL, load_env  # noqa: E402
+import distill  # noqa: E402
 import notify  # noqa: E402
+import sheet_sync  # noqa: E402
 
 # 時間帯（開始時, 終了時）。この範囲で更新時刻を決める
 WINDOWS = {
@@ -290,6 +292,17 @@ def article_ids() -> set[str]:
     return {str(a["id"]) for a in data.get("articles") or [] if isinstance(a, dict) and a.get("id")}
 
 
+def draw_drop(slot: str) -> None:
+    """更新が済んだ回に「蒸留の一滴」を引く（1日1回。引いてあれば何もしない）"""
+    try:
+        drop = distill.draw(slot)
+    except Exception as e:  # noqa: BLE001 抽選の失敗で自動更新を失敗扱いにしない
+        print(f"[distill] 抽選できませんでした: {e}", flush=True)
+        return
+    if drop:
+        print("[distill] 今日の一滴を選びました", flush=True)
+
+
 def slot_time(day: datetime, hm: str) -> datetime:
     h, m = parse_hm(hm) or (0, 0)
     return day.replace(hour=h, minute=m, second=0, microsecond=0)
@@ -344,11 +357,13 @@ def tick() -> int:
             "note": "直前に手動で取得済み",
         }
         save_schedule(sched)
+        draw_drop(slot["name"])
         return 0
 
     print(f"[schedule] {WINDOWS[slot['name']]['label']}の更新（{slot['time']}）を開始します", flush=True)
     started = now_local()
     before = article_ids()
+    before_follow = {a["id"] for a in notify.reader_items()}
     # 予定時刻の前に済ませればよいので、半額の Flex 枠で送る（混雑時は fetch_news.py が通常の枠に切り替える）
     code = subprocess.call(["/bin/bash", str(RUNNER), "--flex"], cwd=ROOT)
     new_ids = sorted(article_ids() - before) if code == 0 else []
@@ -368,10 +383,17 @@ def tick() -> int:
         # 手動の取得が走っていた。その回は済んだものとして扱う
         runs[today][slot["name"]]["note"] = "手動の取得と重なったため、そちらを利用"
     save_schedule(sched)
+    if code == 0:
+        draw_drop(slot["name"])
     try:
         notify.notify_slot(slot["name"], runs[today][slot["name"]]["result"], new_ids)
     except Exception as e:  # noqa: BLE001 通知の失敗で自動更新を失敗扱いにしない
         print(f"[notify] 通知を送れませんでした: {e}", flush=True)
+    if code == 0:
+        try:
+            notify.notify_follow(slot["name"], before_follow)
+        except Exception as e:  # noqa: BLE001
+            print(f"[notify] フォローの新着の通知を送れませんでした: {e}", flush=True)
     return 0 if code in (0, EXIT_LOCKED) else code
 
 
@@ -386,6 +408,11 @@ def main() -> int:
             notify.digest_tick()
         except Exception as e:  # noqa: BLE001
             print(f"[notify] まとめ通知を送れませんでした: {e}", flush=True)
+        try:
+            load_env()
+            sheet_sync.tick()
+        except Exception as e:  # noqa: BLE001 同期の失敗で自動更新を失敗扱いにしない
+            print(f"[sync] 同期できませんでした: {type(e).__name__}", flush=True)
         return code
     if args.command == "plan":
         plan(force=args.force)

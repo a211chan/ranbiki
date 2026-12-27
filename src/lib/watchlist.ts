@@ -65,3 +65,16 @@ export function removeWatchSite(id: string): Promise<WatchSite[]> {
     return sites;
   });
 }
+
+/** このサイトの新着を通知するか（端末側の「フォローの新着」がオンのときに効く） */
+export function setWatchSiteNotify(id: string, notify: boolean): Promise<WatchSite[]> {
+  return serialize(async () => {
+    const sites = await load();
+    const site = sites.find((s) => s.id === id);
+    if (!site) throw new WatchlistError("このサイトは登録されていません");
+    if (notify) delete site.notify;
+    else site.notify = false;
+    await save(sites);
+    return sites;
+  });
+}

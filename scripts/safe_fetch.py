@@ -75,13 +75,27 @@ class _CheckedRedirect(urllib.request.HTTPRedirectHandler):
 _opener = urllib.request.build_opener(_CheckedRedirect)
 
 
+def trim_partial(body: bytes) -> bytes:
+    """上限で打ち切った本文を、最後まで届いた記事の終わりで切りそろえる。
+
+    文字の途中で切れたまま渡すと UTF-8 として読めず、feedparser が別の文字コードとみなして全体が文字化けする。
+    """
+    for mark in (b"</item>", b"</entry>", b">"):
+        end = body.rfind(mark)
+        if end >= 0:
+            return body[: end + len(mark)]
+    return body
+
+
 def parse_feed(url: str):
     """URL を安全に取得して feedparser の結果を返す。取得できないときも feedparser と同じ形（bozo=1）で返す"""
     try:
         check_url(url)
         req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "*/*"})
         with _opener.open(req, timeout=TIMEOUT) as res:
-            body = res.read(MAX_BYTES + 1)[:MAX_BYTES]
+            body = res.read(MAX_BYTES + 1)
+            if len(body) > MAX_BYTES:
+                body = trim_partial(body[:MAX_BYTES])
             headers = {k.lower(): v for k, v in res.headers.items()}
             headers["content-location"] = res.geturl()
         return feedparser.parse(body, response_headers=headers)

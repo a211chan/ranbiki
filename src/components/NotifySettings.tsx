@@ -7,7 +7,7 @@ import { apiFetch } from "./connection";
 
 /**
  * 通知の設定（欲しい人だけ）。端末ごとに「この端末で受け取る」をオンにし、
- * 朝・昼・夜の更新完了と「今日のまとめ」から受け取るものを選ぶ。まとめは時刻も選べる。
+ * 朝・昼・夜の更新完了、フォローの新着、「今日のまとめ」から受け取るものを選ぶ。まとめは時刻も選べる。
  */
 
 const SLOTS: { key: ScheduleSlot["name"]; label: string }[] = [
@@ -105,7 +105,7 @@ function Toggle({
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`relative h-6 w-10 shrink-0 rounded-full transition-colors disabled:opacity-50 ${checked ? "bg-violet-300/80" : "bg-white/10"}`}
+      className={`relative h-6 w-10 shrink-0 rounded-full transition-colors disabled:opacity-50 ${checked ? "bg-gold-300/80" : "bg-white/10"}`}
     >
       <span
         className={`absolute top-0.5 left-0.5 size-5 rounded-full bg-zinc-50 shadow transition-transform ${checked ? "translate-x-4" : ""}`}
@@ -128,7 +128,7 @@ function Line({ title, sub, children }: { title: string; sub?: ReactNode; childr
 
 function Message({ ok, children }: { ok: boolean; children: ReactNode }) {
   return (
-    <p className={`mt-3 rounded-xl px-3 py-2 text-xs leading-relaxed ${ok ? "bg-emerald-300/10 text-emerald-100" : "bg-amber-300/10 text-amber-100"}`}>
+    <p className={`mt-3 rounded-xl px-3 py-2 text-xs leading-relaxed ${ok ? "bg-emerald-300/10 text-emerald-100" : "bg-shu-300/10 text-shu-100"}`}>
       {children}
     </p>
   );
@@ -255,7 +255,7 @@ export function NotifySettings({ slots }: { slots: ScheduleSlot[] }) {
           type="button"
           onClick={() => void turnOn()}
           disabled={busy !== null || denied || !status}
-          className="mt-3 flex items-center gap-1.5 rounded-full bg-violet-300/90 px-4 py-2 text-xs font-semibold text-zinc-950 disabled:opacity-40"
+          className="mt-3 flex items-center gap-1.5 rounded-lg bg-gold-400 px-4 py-2 text-xs font-semibold text-zinc-950 disabled:opacity-40"
         >
           {busy === "on" ? <Loader2 className="size-3.5 animate-spin" /> : <BellRing className="size-3.5" />}
           この端末で通知を受け取る
@@ -271,12 +271,12 @@ export function NotifySettings({ slots }: { slots: ScheduleSlot[] }) {
   }
 
   const slotTime = (name: ScheduleSlot["name"]) => slots.find((s) => s.name === name)?.time;
-  const perDay = SLOTS.filter((s) => prefs[s.key]).length + (prefs.digest ? 1 : 0);
+  const perDay = SLOTS.filter((s) => prefs[s.key]).length + (prefs.follow ? SLOTS.length : 0) + (prefs.digest ? 1 : 0);
   const disabled = busy === "on" || busy === "off";
 
   return (
     <div>
-      <div className="divide-y divide-white/[0.05]">
+      <div className="divide-y divide-line">
         {SLOTS.map((s) => {
           const t = slotTime(s.key);
           return (
@@ -290,13 +290,16 @@ export function NotifySettings({ slots }: { slots: ScheduleSlot[] }) {
             </Line>
           );
         })}
+        <Line title="フォローの新着" sub="フォロー中のサイトに新着があった更新だけ · サイトごとの切り替えは「フォローするサイト」のベル">
+          <Toggle label="フォローの新着の通知" checked={prefs.follow} onChange={(v) => void update({ follow: v })} disabled={disabled} />
+        </Line>
         <Line title="今日のまとめ" sub="その日の更新回数・新着の件数と、未読の注目記事3件">
           <select
             value={prefs.digestTime}
             onChange={(e) => void update({ digestTime: e.target.value })}
             disabled={disabled || !prefs.digest}
             aria-label="まとめを送る時刻"
-            className="rounded-lg border border-white/10 bg-[#1b1b24] px-2 py-1 text-sm tabular-nums text-zinc-100 disabled:opacity-40"
+            className="rounded-lg border border-line bg-ink px-2 py-1 text-sm tabular-nums text-zinc-100 disabled:opacity-40"
           >
             {[...new Set([prefs.digestTime, ...DIGEST_TIMES])].sort().map((t) => (
               <option key={t} value={t}>
@@ -308,9 +311,9 @@ export function NotifySettings({ slots }: { slots: ScheduleSlot[] }) {
         </Line>
       </div>
 
-      <p className="mt-3 border-t border-white/[0.06] pt-3 text-[11px] leading-relaxed text-zinc-500">
+      <p className="mt-3 border-t border-line pt-3 text-[11px] leading-relaxed text-zinc-500">
         {perDay ? `この端末には1日${perDay}回まで届きます。` : "受け取る種類がすべてオフです（通知は届きません）。"}
-        更新に失敗したときも、その回をオンにしていれば知らせます。まとめは指定時刻から15分以内に届きます。
+        更新に失敗したときも、朝・昼・夜のその回をオンにしていれば知らせます。まとめは指定時刻から15分以内に届きます。
       </p>
 
       <div className="mt-3 flex flex-wrap gap-2">
@@ -318,7 +321,7 @@ export function NotifySettings({ slots }: { slots: ScheduleSlot[] }) {
           type="button"
           onClick={() => void test()}
           disabled={busy !== null}
-          className="flex items-center gap-1.5 rounded-full bg-white/10 px-4 py-2 text-xs font-semibold text-zinc-100 hover:bg-white/15 disabled:opacity-60"
+          className="flex items-center gap-1.5 rounded-lg border border-line px-4 py-2 text-xs font-semibold text-zinc-100 hover:bg-white/15 disabled:opacity-60"
         >
           {busy === "test" ? <Loader2 className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
           テスト通知

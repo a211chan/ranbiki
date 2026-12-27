@@ -83,7 +83,7 @@ function diff(a: string, b: string): Part[] {
 function Diff({ from, to }: { from: string; to: string }) {
   const parts = useMemo(() => diff(from, to), [from, to]);
   return (
-    <p className="whitespace-pre-wrap rounded-2xl bg-black/25 px-3.5 py-3 text-[13px] leading-relaxed">
+    <p className="whitespace-pre-wrap rounded-lg bg-black/25 px-3.5 py-3 text-[13px] leading-relaxed">
       {parts.map((p, i) =>
         p.kind === "same" ? (
           <span key={i} className="text-zinc-400">
@@ -94,7 +94,7 @@ function Diff({ from, to }: { from: string; to: string }) {
             {p.text}
           </ins>
         ) : (
-          <del key={i} className="rounded bg-rose-400/10 text-rose-300/80 decoration-rose-300/60">
+          <del key={i} className="rounded bg-shu-400/10 text-shu-300/80 decoration-shu-300/60">
             {p.text}
           </del>
         ),
@@ -145,18 +145,18 @@ function ProposalCard({
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, x: 40 }}
-      className="rounded-3xl border border-amber-200/15 bg-amber-200/[0.05] px-4 py-3"
+      className="rounded-xl border border-gold-200/15 bg-gold-200/[0.05] px-4 py-3"
     >
       <div className="flex items-center gap-1.5">
-        <Bot className="size-4 text-amber-200" />
+        <Bot className="size-4 text-gold-200" />
         <span className="text-sm font-semibold text-zinc-100">プロファイルの改善案</span>
-        <span className="ml-auto shrink-0 rounded-full bg-amber-300/15 px-1.5 py-px text-[10px] font-medium text-amber-200">
+        <span className="ml-auto shrink-0 rounded-full bg-gold-300/15 px-1.5 py-px text-[10px] font-medium text-gold-200">
           {p.origin.kind === "agent" ? `外部AI: ${p.origin.agent}` : "貼り付け"}
         </span>
       </div>
       {p.reason && <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">{p.reason}</p>}
       {stale && (
-        <p className="mt-1.5 flex items-start gap-1.5 text-[11px] leading-relaxed text-amber-200/90">
+        <p className="mt-1.5 flex items-start gap-1.5 text-[11px] leading-relaxed text-shu-200/90">
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
           この案が届いたあとでプロファイルが変わっています。差分は「いま」のプロファイルとの比較です
         </p>
@@ -169,12 +169,12 @@ function ProposalCard({
             rows={8}
             maxLength={PREFERENCES_LIMIT}
             aria-label="反映するプロファイル"
-            className="w-full resize-y rounded-2xl border border-white/10 bg-black/25 px-3.5 py-3 text-[13px] leading-relaxed text-zinc-100 focus:border-amber-200/40 focus:outline-none"
+            className="w-full resize-y rounded-lg border border-line bg-black/25 px-3.5 py-3 text-[13px] leading-relaxed text-zinc-100 focus:border-gold-200/40 focus:outline-none"
           />
         ) : (
           <Diff from={current} to={p.text} />
         )}
-        <p className={`mt-1 text-right text-[10px] tabular-nums ${len > SOFT_LIMIT ? "text-amber-300" : "text-zinc-500"}`}>
+        <p className={`mt-1 text-right text-[10px] tabular-nums ${len > SOFT_LIMIT ? "text-shu-300" : "text-zinc-500"}`}>
           {len}/{SOFT_LIMIT}
         </p>
       </div>
@@ -183,7 +183,7 @@ function ProposalCard({
           type="button"
           disabled={busy || !text.trim()}
           onClick={() => void decide("apply")}
-          className="flex items-center gap-1.5 rounded-full bg-violet-300/90 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition-opacity disabled:opacity-40"
+          className="flex items-center gap-1.5 rounded-lg bg-gold-400 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition-opacity disabled:opacity-40"
         >
           {busy && state.action === "apply" ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />}
           {editing ? "手直しして反映" : "反映する"}
@@ -192,7 +192,7 @@ function ProposalCard({
           type="button"
           disabled={busy}
           onClick={() => setEditing((v) => !v)}
-          className="flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1.5 text-xs text-zinc-200 transition-opacity disabled:opacity-40"
+          className="flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-xs text-zinc-200 transition-opacity disabled:opacity-40"
         >
           <PencilLine className="size-3.5" />
           {editing ? "差分を見る" : "手直しする"}
@@ -236,11 +236,11 @@ function AppliedNote({
     else setError(r.error);
   }
   return (
-    <div className="flex items-center gap-2 rounded-2xl border border-emerald-300/15 bg-emerald-300/[0.05] px-3.5 py-2.5 text-xs text-emerald-200">
+    <div className="flex items-center gap-2 rounded-lg border border-emerald-300/15 bg-emerald-300/[0.05] px-3.5 py-2.5 text-xs text-emerald-200">
       <Check className="size-3.5 shrink-0" />
       <span className="min-w-0 flex-1">
         {proposal.origin.kind === "agent" ? `${proposal.origin.agent} の改善案` : "貼り付けた改善案"}を反映しました
-        {error && <span className="block text-amber-200/90">⚠️ {error}</span>}
+        {error && <span className="block text-shu-200/90">⚠️ {error}</span>}
       </span>
       <button
         type="button"
@@ -276,14 +276,14 @@ function PasteProfile({ proposals }: { proposals: Proposals }) {
   }
 
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/[0.03]">
+    <div className="rounded-lg border border-line bg-white/[0.03]">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-xs text-zinc-300"
       >
-        <ClipboardPaste className="size-3.5 text-amber-200/80" />
+        <ClipboardPaste className="size-3.5 text-gold-200/80" />
         別のAIが書いたプロファイル案を貼り付ける
       </button>
       <AnimatePresence initial={false}>
@@ -303,18 +303,18 @@ function PasteProfile({ proposals }: { proposals: Proposals }) {
                 maxLength={PREFERENCES_LIMIT}
                 placeholder={`Gemini などに、いまのプロファイルと最近読んだ記事を渡して書き直してもらった全文を貼り付け（${PREFERENCES_LIMIT}文字まで）。差分を確かめてから反映できます`}
                 aria-label="プロファイル案"
-                className="w-full resize-y rounded-2xl border border-white/10 bg-black/20 px-3.5 py-3 text-[13px] leading-relaxed text-zinc-100 placeholder:text-zinc-500 focus:border-amber-200/40 focus:outline-none"
+                className="w-full resize-y rounded-lg border border-line bg-black/20 px-3.5 py-3 text-[13px] leading-relaxed text-zinc-100 placeholder:text-zinc-500 focus:border-gold-200/40 focus:outline-none"
               />
               <button
                 type="button"
                 onClick={() => void run()}
                 disabled={!text.trim() || busy}
-                className="flex items-center gap-1.5 rounded-full bg-amber-200/90 px-4 py-2 text-xs font-semibold text-zinc-950 transition-opacity disabled:opacity-40"
+                className="flex items-center gap-1.5 rounded-lg bg-gold-400 px-4 py-2 text-xs font-semibold text-zinc-950 transition-opacity disabled:opacity-40"
               >
                 {busy ? <Loader2 className="size-3.5 animate-spin" /> : <ClipboardPaste className="size-3.5" />}
                 差分を見る
               </button>
-              {error && <p className="text-xs text-amber-200/90">⚠️ {error}</p>}
+              {error && <p className="text-xs text-shu-200/90">⚠️ {error}</p>}
             </div>
           </motion.div>
         )}
@@ -343,7 +343,7 @@ function CopyBrief() {
         type="button"
         onClick={() => void copy()}
         disabled={state === "busy"}
-        className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/15 px-3 py-1.5 text-xs text-zinc-200 disabled:opacity-40"
+        className="flex shrink-0 items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-xs text-zinc-200 disabled:opacity-40"
       >
         {state === "busy" ? <Loader2 className="size-3.5 animate-spin" /> : <ClipboardCopy className="size-3.5" />}
         依頼文をコピー

@@ -30,7 +30,7 @@ export function ProposalsSection({
       {proposals.pending.length > 0 && (
         <div>
           <h3 className="flex items-center gap-1.5 px-1 text-xs font-semibold text-zinc-300">
-            <Bot className="size-3.5 text-amber-200" />
+            <Bot className="size-3.5 text-gold-200" />
             外部AIからの提案 {proposals.pending.length}件
           </h3>
           <p className="mt-1 px-1 text-[11px] leading-relaxed text-zinc-500">
@@ -67,14 +67,14 @@ function PasteImport({ proposals }: { proposals: Proposals }) {
   }
 
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/[0.03]">
+    <div className="rounded-lg border border-line bg-white/[0.03]">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm text-zinc-200"
       >
-        <ClipboardPaste className="size-4 text-amber-200/80" />
+        <ClipboardPaste className="size-4 text-gold-200/80" />
         別のAIの返答を貼り付けて取り込む
       </button>
       <AnimatePresence initial={false}>
@@ -93,14 +93,14 @@ function PasteImport({ proposals }: { proposals: Proposals }) {
                 maxLength={20_000}
                 placeholder="ChatGPT などに「おすすめのRSS」を聞いた返答をそのまま貼り付け。含まれるURLを確かめて、下に提案カードとして並べます（まだ追加はしません）"
                 aria-label="別のAIの返答"
-                className="w-full resize-y rounded-2xl border border-white/10 bg-black/20 px-3.5 py-3 text-[13px] leading-relaxed text-zinc-100 placeholder:text-zinc-500 focus:border-amber-200/40 focus:outline-none"
+                className="w-full resize-y rounded-lg border border-line bg-black/20 px-3.5 py-3 text-[13px] leading-relaxed text-zinc-100 placeholder:text-zinc-500 focus:border-gold-200/40 focus:outline-none"
               />
               <motion.button
                 type="button"
                 whileTap={{ scale: 0.95 }}
                 onClick={() => void run()}
                 disabled={!text.trim() || busy}
-                className="flex items-center gap-1.5 rounded-full bg-amber-200/90 px-4 py-2 text-xs font-semibold text-zinc-950 transition-opacity disabled:opacity-40"
+                className="flex items-center gap-1.5 rounded-lg bg-gold-400 px-4 py-2 text-xs font-semibold text-zinc-950 transition-opacity disabled:opacity-40"
               >
                 {busy ? <Loader2 className="size-3.5 animate-spin" /> : <ClipboardPaste className="size-3.5" />}
                 {busy ? "フィードを確認中…" : "取り込む"}
@@ -117,7 +117,7 @@ function PasteImport({ proposals }: { proposals: Proposals }) {
 function ImportNote({ result }: { result: ImportResult }) {
   if (!result.ok) {
     return (
-      <p className="flex items-start gap-1.5 text-xs leading-relaxed text-amber-200/90">
+      <p className="flex items-start gap-1.5 text-xs leading-relaxed text-shu-200/90">
         <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
         {result.error}
       </p>
@@ -180,27 +180,27 @@ function ProposalCard({
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, x: 40 }}
-      className="rounded-3xl border border-amber-200/15 bg-amber-200/[0.05] px-4 py-3"
+      className="rounded-xl border border-gold-200/15 bg-gold-200/[0.05] px-4 py-3"
     >
-      <p className="text-[15px] font-semibold break-all text-amber-100">{hostname(p.feed)}</p>
+      <p className="text-[15px] font-semibold break-all text-gold-100">{hostname(p.feed)}</p>
       <p className="truncate text-[10px] text-zinc-500" title={p.feed}>
         {p.feed}
       </p>
       <div className="mt-0.5 flex items-center gap-1.5 text-xs text-zinc-300">
         <span className="truncate">{p.name}</span>
-        <span className="ml-auto shrink-0 rounded-full bg-amber-300/15 px-1.5 py-px text-[10px] font-medium text-amber-200">
+        <span className="ml-auto shrink-0 rounded-full bg-gold-300/15 px-1.5 py-px text-[10px] font-medium text-gold-200">
           {p.origin.kind === "agent" ? `外部AI: ${p.origin.agent}` : "貼り付け"}
         </span>
       </div>
       {p.related && (
-        <p className="mt-1.5 rounded-2xl bg-amber-200/[0.06] px-3 py-1.5 text-[11px] leading-relaxed text-amber-100/80">
+        <p className="mt-1.5 rounded-lg bg-gold-200/[0.06] px-3 py-1.5 text-[11px] leading-relaxed text-gold-100/80">
           関心が高いのに投稿が少ない「{p.related.name}」の
           {p.related.kind === "alternative" ? "代わり" : "補い（追加）"}として
         </p>
       )}
       {p.reason && <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">{p.reason}</p>}
       {p.latest.length > 0 && (
-        <div className="mt-2 rounded-2xl bg-black/20 px-3 py-2">
+        <div className="mt-2 rounded-lg bg-black/20 px-3 py-2">
           <p className="text-[10px] text-zinc-500">最新の記事</p>
           <ul className="mt-0.5 space-y-0.5 text-[12px] leading-snug text-zinc-300">
             {p.latest.map((t, i) => (
@@ -218,7 +218,7 @@ function ProposalCard({
             checked={removeRelated}
             disabled={busy}
             onChange={(e) => setRemoveRelated(e.target.checked)}
-            className="size-3.5 accent-sky-300"
+            className="size-3.5 accent-gold-300"
           />
           フィードに追加したら「{p.related.name}」の購読をやめる
         </label>
@@ -228,7 +228,7 @@ function ProposalCard({
           type="button"
           disabled={busy}
           onClick={() => void decide("feed")}
-          className="flex items-center gap-1.5 rounded-full bg-sky-300/90 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition-opacity disabled:opacity-40"
+          className="flex items-center gap-1.5 rounded-lg bg-gold-400 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition-opacity disabled:opacity-40"
         >
           {spin("feed") ? <Loader2 className="size-3.5 animate-spin" /> : <Rss className="size-3.5" />}
           フィードに追加
@@ -237,7 +237,7 @@ function ProposalCard({
           type="button"
           disabled={busy}
           onClick={() => void decide("follow")}
-          className="flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1.5 text-xs text-zinc-200 transition-opacity disabled:opacity-40"
+          className="flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-xs text-zinc-200 transition-opacity disabled:opacity-40"
         >
           {spin("follow") ? <Loader2 className="size-3.5 animate-spin" /> : <Eye className="size-3.5" />}
           フォロー
@@ -253,7 +253,7 @@ function ProposalCard({
         </button>
       </div>
       {state.status === "error" && (
-        <p className="mt-2 text-[11px] leading-relaxed text-amber-200/90">⚠️ {state.message}</p>
+        <p className="mt-2 text-[11px] leading-relaxed text-shu-200/90">⚠️ {state.message}</p>
       )}
     </motion.li>
   );

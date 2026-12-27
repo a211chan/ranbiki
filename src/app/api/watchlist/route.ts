@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import { sanitizeCategory } from "@/lib/categories";
 import { addCategory } from "@/lib/categoryStore";
 import { DiscoveryError, discoverFeed } from "@/lib/feedDiscovery";
-import { WatchlistError, addWatchSite, listWatchSites, removeWatchSite } from "@/lib/watchlist";
+import { WatchlistError, addWatchSite, listWatchSites, removeWatchSite, setWatchSiteNotify } from "@/lib/watchlist";
 
 export async function GET() {
   await connection();
@@ -40,4 +40,18 @@ export async function DELETE(req: Request) {
   const body = (await req.json().catch(() => null)) as { id?: unknown } | null;
   if (typeof body?.id !== "string") return Response.json({ error: "id is required" }, { status: 400 });
   return Response.json({ sites: await removeWatchSite(body.id) });
+}
+
+/** { id, notify } — 新着の通知をサイトごとに切り替える */
+export async function PATCH(req: Request) {
+  const body = (await req.json().catch(() => null)) as { id?: unknown; notify?: unknown } | null;
+  if (typeof body?.id !== "string" || typeof body.notify !== "boolean") {
+    return Response.json({ error: "id and notify are required" }, { status: 400 });
+  }
+  try {
+    return Response.json({ sites: await setWatchSiteNotify(body.id, body.notify) });
+  } catch (e) {
+    if (e instanceof WatchlistError) return Response.json({ error: e.message }, { status: 404 });
+    throw e;
+  }
 }

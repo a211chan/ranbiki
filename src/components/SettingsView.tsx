@@ -2,31 +2,26 @@
 
 import {
   AlertTriangle,
-  Bell,
   CheckCircle2,
   ChevronDown,
   CircleDashed,
-  Clock,
   Droplets,
   ExternalLink,
   KeyRound,
   Loader2,
   RefreshCw,
   Rss,
-  Settings,
   Sparkles,
   Star,
 } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { relativeTime } from "@/lib/format";
+import { RELEASE } from "@/lib/release";
 import type { GeminiTestResult, ScheduleRun, ScheduleSlot, SettingsStatus } from "@/lib/types";
-import { BottomSheet } from "./BottomSheet";
 import { apiFetch, useOffline } from "./connection";
 import { NotifySettings } from "./NotifySettings";
 
 interface Props {
-  open: boolean;
-  onClose: () => void;
   /** 「今すぐ取得」 */
   onFetchNow: () => void;
   fetchRunning: boolean;
@@ -54,7 +49,7 @@ function dayAndClock(iso: string): string {
 }
 
 /** 設定とチェック。AI（APIキー・モデル）、自動更新、データ、ログ、アプリ情報 */
-export function SettingsSheet({ open, onClose, onFetchNow, fetchRunning, onManageFollows, onManageFeeds, proposalCount }: Props) {
+export function SettingsView({ onFetchNow, fetchRunning, onManageFollows, onManageFeeds, proposalCount }: Props) {
   const offline = useOffline();
   const [status, setStatus] = useState<SettingsStatus | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -71,55 +66,49 @@ export function SettingsSheet({ open, onClose, onFetchNow, fetchRunning, onManag
   }, []);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- 開いたときに最新を読む
-    if (open) void load();
-  }, [open, load, fetchRunning]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 開いたとき・取得が終わったときに最新を読む
+    void load();
+  }, [load, fetchRunning]);
 
+  if (loadError && !status) return <p className="py-10 text-center text-sm text-shu-100">{loadError}</p>;
+  if (!status) {
+    return (
+      <div className="flex justify-center py-16">
+        <Loader2 className="size-6 animate-spin text-zinc-500" />
+      </div>
+    );
+  }
   return (
-    <BottomSheet open={open} onClose={onClose} title="設定" icon={<Settings className="size-5 text-zinc-300" />}>
-      {loadError && !status ? (
-        <p className="py-10 text-center text-sm text-amber-100/80">{loadError}</p>
-      ) : !status ? (
-        <div className="flex justify-center py-16">
-          <Loader2 className="size-6 animate-spin text-zinc-500" />
-        </div>
-      ) : (
-        <div className="space-y-6 pb-2">
-          <Checklist status={status} offline={offline} />
-          <GeminiSection status={status} onChanged={load} />
-          <ScheduleSection
-            status={status}
-            onChanged={setStatus}
-            onFetchNow={onFetchNow}
-            fetchRunning={fetchRunning}
-          />
-          <Section title="通知（この端末）" icon={<Bell className="size-3.5" />}>
-            <NotifySettings slots={status.schedule.slots} />
-          </Section>
-          <DataSection
-            status={status}
-            onManageFollows={onManageFollows}
-            onManageFeeds={onManageFeeds}
-            proposalCount={proposalCount}
-          />
-          <LogSection lines={status.fetchLog} />
-          <AppSection status={status} />
-        </div>
-      )}
-    </BottomSheet>
+    <div className="space-y-5 pb-2">
+      <Section title="稼働状況と接続">
+        <Checklist status={status} offline={offline} />
+        <GeminiSection status={status} onChanged={load} />
+      </Section>
+      <SheetSection status={status} />
+      <ScheduleSection status={status} onChanged={setStatus} onFetchNow={onFetchNow} fetchRunning={fetchRunning} />
+      <Section title="通知（この端末）">
+        <NotifySettings slots={status.schedule.slots} />
+      </Section>
+      <DataSection
+        status={status}
+        onManageFollows={onManageFollows}
+        onManageFeeds={onManageFeeds}
+        proposalCount={proposalCount}
+      />
+      <LogSection lines={status.fetchLog} />
+      <AppSection status={status} />
+    </div>
   );
 }
 
 // ------------------------------------------------------------------ 共通部品
 
-function Section({ title, icon, children }: { title: string; icon: ReactNode; children: ReactNode }) {
+/** 見出しと細い罫線で区切った1枚の台帳 */
+function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section>
-      <h3 className="mb-2 flex items-center gap-1.5 px-1 text-xs font-semibold tracking-wide text-zinc-400">
-        {icon}
-        {title}
-      </h3>
-      <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] p-4">{children}</div>
+    <section className="rounded-xl border border-line bg-surface px-4 pt-3 pb-4">
+      <h2 className="border-b border-line pb-2.5 font-serif text-[15px] font-semibold text-gold-100">{title}</h2>
+      <div className="pt-1">{children}</div>
     </section>
   );
 }
@@ -128,22 +117,22 @@ type Level = "ok" | "warn" | "pending";
 
 function StatusIcon({ level }: { level: Level }) {
   if (level === "ok") return <CheckCircle2 className="size-4 shrink-0 text-emerald-300" />;
-  if (level === "warn") return <AlertTriangle className="size-4 shrink-0 text-amber-300" />;
+  if (level === "warn") return <AlertTriangle className="size-4 shrink-0 text-shu-300" />;
   return <CircleDashed className="size-4 shrink-0 text-zinc-500" />;
 }
 
 function Row({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <div className="flex items-baseline justify-between gap-3 py-1 text-sm">
-      <span className="shrink-0 text-zinc-500">{label}</span>
-      <span className="min-w-0 text-right text-zinc-200">{value}</span>
+    <div className="flex min-h-11 items-center gap-3 border-b border-line/70 py-2 text-[13px]">
+      <span className="w-28 shrink-0 text-zinc-400">{label}</span>
+      <span className="min-w-0 flex-1 leading-relaxed text-zinc-100">{value}</span>
     </div>
   );
 }
 
 function Notice({ ok, children }: { ok: boolean; children: ReactNode }) {
   return (
-    <p className={`mt-3 rounded-xl px-3 py-2 text-xs leading-relaxed ${ok ? "bg-emerald-300/10 text-emerald-100" : "bg-amber-300/10 text-amber-100"}`}>
+    <p className={`mt-3 rounded-xl px-3 py-2 text-xs leading-relaxed ${ok ? "bg-emerald-300/10 text-emerald-100" : "bg-shu-300/10 text-shu-100"}`}>
       {children}
     </p>
   );
@@ -152,18 +141,13 @@ function Notice({ ok, children }: { ok: boolean; children: ReactNode }) {
 // ------------------------------------------------------------------ チェック一覧
 
 function Checklist({ status, offline }: { status: SettingsStatus; offline: boolean }) {
-  const { gemini, schedule, data } = status;
+  const { schedule, data } = status;
   const fetchedHoursAgo = data.generatedAt ? (Date.parse(status.checkedAt) - Date.parse(data.generatedAt)) / 3_600_000 : Infinity;
   const items: { level: Level; label: string; detail: string }[] = [
     {
       level: offline ? "warn" : "ok",
-      label: "Mac mini との接続",
-      detail: offline ? "接続できません（Tailscale を確認）" : "接続できています",
-    },
-    {
-      level: gemini.configured ? "ok" : "warn",
-      label: "AI（Gemini）",
-      detail: gemini.configured ? `APIキー設定済み · ${gemini.model}` : "APIキーが未設定（ダミー記事のまま）",
+      label: "Mac mini 接続",
+      detail: offline ? "接続できません（Tailscale を確認）" : "オンライン",
     },
     {
       level: schedule.agentLoaded === false ? "warn" : schedule.slots.length ? "ok" : "pending",
@@ -185,16 +169,54 @@ function Checklist({ status, offline }: { status: SettingsStatus; offline: boole
           : "不明",
     },
   ];
-  return (
-    <ul className="space-y-2">
-      {items.map((it) => (
-        <li key={it.label} className="flex items-center gap-3 rounded-2xl bg-white/[0.03] px-4 py-3">
+  return items.map((it) => (
+    <Row
+      key={it.label}
+      label={it.label}
+      value={
+        <span className="flex items-center gap-2">
           <StatusIcon level={it.level} />
-          <span className="text-sm text-zinc-200">{it.label}</span>
-          <span className="ml-auto truncate pl-2 text-right text-xs text-zinc-400">{it.detail}</span>
-        </li>
-      ))}
-    </ul>
+          {it.detail}
+        </span>
+      }
+    />
+  ));
+}
+
+// ------------------------------------------------------------------ スプレッドシート
+
+/** 同期はバッチが別に行う。ここは直近の結果を見せるだけで、失敗していてもほかの操作は変わらない */
+function SheetSection({ status }: { status: SettingsStatus }) {
+  const { sheet, data } = status;
+  const last = data.sheetSync;
+  return (
+    <Section title="NotebookLM・スプレッドシート連携">
+      <Row label="連携状態" value={sheet.configured ? "有効（GAS 経由）" : "未設定"} />
+      {sheet.configured ? (
+        <>
+          <Row label="同期" value={`1日1回・${sheet.time} 以降`} />
+          <Row label="対象" value="保存した記事と、関心度85以上の記事" />
+          {sheet.tabs.length > 0 && <Row label="シートのタブ" value={sheet.tabs.join("、")} />}
+          <Row label="送った記事" value={`${sheet.total}件`} />
+          <Row
+            label="直近の結果"
+            value={
+              !last ? (
+                "まだ同期していません"
+              ) : last.result === "ok" ? (
+                `${relativeTime(last.at)} · ${last.sent}件追記`
+              ) : (
+                <span className="text-shu-200">{last.message || "同期に失敗しました"}（次の回にやり直します）</span>
+              )
+            }
+          />
+        </>
+      ) : (
+        <p className="pt-3 text-xs leading-relaxed text-zinc-400">
+          使うときは、リポジトリの docs/sheet-sync.md の手順で設定します。設定しなくても、ほかの機能はそのまま使えます。
+        </p>
+      )}
+    </Section>
   );
 }
 
@@ -255,14 +277,14 @@ function GeminiSection({ status, onChanged }: { status: SettingsStatus; onChange
   const models = result?.models?.length ? result.models : [gemini.model];
 
   return (
-    <Section title="AI（Gemini）" icon={<Sparkles className="size-3.5" />}>
+    <>
       <Row
         label="APIキー"
         value={
           gemini.configured ? (
             <span className="text-emerald-200">設定済み</span>
           ) : (
-            <span className="text-amber-200">未設定</span>
+            <span className="text-shu-200">未設定（ダミー記事のまま）</span>
           )
         }
       />
@@ -274,7 +296,7 @@ function GeminiSection({ status, onChanged }: { status: SettingsStatus; onChange
             onChange={(e) => void saveModel(e.target.value)}
             disabled={busy !== null}
             aria-label="使用するモデル"
-            className="max-w-48 truncate rounded-lg border border-white/10 bg-[#1b1b24] px-2 py-1 text-sm text-zinc-100"
+            className="max-w-48 truncate rounded-lg border border-line bg-ink px-2 py-1 text-sm text-zinc-100"
           >
             {[...new Set([gemini.model, ...models])].map((m) => (
               <option key={m} value={m}>
@@ -285,7 +307,7 @@ function GeminiSection({ status, onChanged }: { status: SettingsStatus; onChange
         }
       />
       {!result?.models && gemini.configured && (
-        <p className="text-right text-[11px] text-zinc-600">「接続テスト」で使えるモデルの一覧を読み込みます</p>
+        <p className="text-right text-[11px] text-zinc-500">「接続テスト」で使えるモデルの一覧を読み込みます</p>
       )}
 
       <div className="mt-3 flex flex-wrap gap-2">
@@ -294,7 +316,7 @@ function GeminiSection({ status, onChanged }: { status: SettingsStatus; onChange
             type="button"
             onClick={() => void test()}
             disabled={busy !== null}
-            className="flex items-center gap-1.5 rounded-full bg-white/10 px-4 py-2 text-xs font-semibold text-zinc-100 hover:bg-white/15 disabled:opacity-60"
+            className="flex items-center gap-1.5 rounded-lg border border-line px-4 py-2 text-xs font-semibold text-zinc-100 hover:bg-white/15 disabled:opacity-60"
           >
             {busy === "test" ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
             接続テスト
@@ -304,7 +326,7 @@ function GeminiSection({ status, onChanged }: { status: SettingsStatus; onChange
           <button
             type="button"
             onClick={() => setEditing(true)}
-            className="flex items-center gap-1.5 rounded-full px-4 py-2 text-xs text-zinc-400 hover:bg-white/5 hover:text-zinc-200"
+            className="flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs text-zinc-400 hover:bg-white/5 hover:text-zinc-200"
           >
             <KeyRound className="size-3.5" />
             APIキーを変更
@@ -313,14 +335,14 @@ function GeminiSection({ status, onChanged }: { status: SettingsStatus; onChange
       </div>
 
       {editing && gemini.editable && (
-        <form onSubmit={saveKey} className="mt-4 space-y-2 border-t border-white/[0.06] pt-4">
+        <form onSubmit={saveKey} className="mt-3 space-y-2">
           <ol className="list-decimal space-y-1 pl-5 text-xs leading-relaxed text-zinc-400">
             <li>
               <a
                 href="https://aistudio.google.com/apikey"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 text-violet-200 underline-offset-2 hover:underline"
+                className="inline-flex items-center gap-1 text-gold-200 underline-offset-2 hover:underline"
               >
                 Google AI Studio <ExternalLink className="size-3" />
               </a>
@@ -337,18 +359,18 @@ function GeminiSection({ status, onChanged }: { status: SettingsStatus; onChange
               autoComplete="off"
               spellCheck={false}
               aria-label="Gemini APIキー"
-              className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-violet-300/40 focus:outline-none"
+              className="min-w-0 flex-1 rounded-xl border border-line bg-black/30 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-gold-300/40 focus:outline-none"
             />
             <button
               type="submit"
               disabled={!key.trim() || busy !== null}
-              className="flex shrink-0 items-center gap-1.5 rounded-xl bg-violet-300/90 px-4 py-2 text-sm font-semibold text-zinc-950 disabled:opacity-40"
+              className="flex shrink-0 items-center gap-1.5 rounded-xl bg-gold-400 px-4 py-2 text-sm font-semibold text-zinc-950 disabled:opacity-40"
             >
               {busy === "save" && <Loader2 className="size-4 animate-spin" />}
               確認して保存
             </button>
           </div>
-          <p className="text-[11px] leading-relaxed text-zinc-600">
+          <p className="text-[11px] leading-relaxed text-zinc-500">
             キーは Mac mini の設定ファイル（Git管理外・本人のみ読み書き可）に保存され、画面には二度と表示しません。
           </p>
           {gemini.configured && (
@@ -362,7 +384,7 @@ function GeminiSection({ status, onChanged }: { status: SettingsStatus; onChange
         <Notice ok={false}>設定ファイルに書き込めないため、アプリからはキーを変更できません。</Notice>
       )}
       {result && <Notice ok={result.ok}>{result.message}</Notice>}
-    </Section>
+    </>
   );
 }
 
@@ -408,16 +430,16 @@ function ScheduleSection({
   const slots = [...schedule.slots].sort((a, b) => a.time.localeCompare(b.time));
 
   return (
-    <Section title="自動更新（1日3回）" icon={<Clock className="size-3.5" />}>
+    <Section title="自動更新（1日3回）">
       {slots.length ? (
-        <ul className="divide-y divide-white/[0.05]">
+        <ul className="divide-y divide-line">
           {slots.map((s) => {
             const r = runLabel(schedule.today[s.name]);
             return (
-              <li key={s.name} className="py-2.5 first:pt-0 last:pb-0">
+              <li key={s.name} className="py-2.5">
                 <div className="flex items-center gap-3">
                   <span className="w-6 text-sm font-semibold text-zinc-300">{SLOT_LABEL[s.name]}</span>
-                  <span className="text-lg font-bold tabular-nums text-zinc-50">{s.time}</span>
+                  <span className="font-serif text-lg font-semibold tabular-nums text-gold-200">{s.time}</span>
                   <span className="ml-auto flex items-center gap-1.5 text-xs text-zinc-400">
                     <StatusIcon level={r.level} />
                     {r.text}
@@ -429,10 +451,14 @@ function ScheduleSection({
           })}
         </ul>
       ) : (
-        <p className="text-sm text-zinc-500">まだ計画がありません。下のボタンで今すぐ決められます。</p>
+        <p className="pt-3 text-sm text-zinc-400">まだ計画がありません。下のボタンで今すぐ決められます。</p>
       )}
 
-      <div className="mt-3 space-y-0.5 border-t border-white/[0.06] pt-3 text-[11px] leading-relaxed text-zinc-500">
+      <Row
+        label="蒸留の一滴"
+        value={status.distilledAt ? `今日の分は ${clock(status.distilledAt)} に抽選済み` : "1日1回、更新のあとに1本選びます"}
+      />
+      <div className="mt-3 space-y-0.5 text-[11px] leading-relaxed text-zinc-500">
         {schedule.plannedBy && (
           <p>
             {PLANNED_BY[schedule.plannedBy]}
@@ -449,7 +475,7 @@ function ScheduleSection({
           type="button"
           onClick={() => void replan()}
           disabled={busy}
-          className="flex items-center gap-1.5 rounded-full bg-white/10 px-4 py-2 text-xs font-semibold text-zinc-100 hover:bg-white/15 disabled:opacity-60"
+          className="flex items-center gap-1.5 rounded-lg border border-line px-4 py-2 text-xs font-semibold text-zinc-100 hover:bg-white/15 disabled:opacity-60"
         >
           {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
           いまの閲覧傾向で見直す
@@ -458,7 +484,7 @@ function ScheduleSection({
           type="button"
           onClick={onFetchNow}
           disabled={fetchRunning}
-          className="flex items-center gap-1.5 rounded-full px-4 py-2 text-xs text-violet-100 hover:bg-violet-300/10 disabled:opacity-60"
+          className="flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs text-gold-100 hover:bg-gold-300/10 disabled:opacity-60"
         >
           {fetchRunning ? <Loader2 className="size-3.5 animate-spin" /> : <Droplets className="size-3.5" />}
           {fetchRunning ? "取得中…" : "今すぐ取得"}
@@ -489,25 +515,25 @@ function DataSection({
 }) {
   const { data } = status;
   return (
-    <Section title="データ" icon={<Droplets className="size-3.5" />}>
+    <Section title="データ管理">
       <Row
         label="フィードの記事"
         value={`${data.articles}件${data.isDummy ? "（ダミー）" : ""}${data.generatedAt ? ` · ${relativeTime(data.generatedAt)}` : ""}`}
       />
       <Row label="購読フィード" value={`${data.feeds}件`} />
-      <Row label="フォロー中のサイト" value={`${data.follows}サイト · 記事${data.readerItems}件`} />
+      <Row label="フォロー中" value={`${data.follows}サイト · 記事${data.readerItems}件`} />
       <Row label="嗜好プロファイル" value={`${data.preferencesChars}文字`} />
       <Row label="閲覧記録" value={`${data.sessions}回分`} />
       <div className="mt-3 flex flex-wrap gap-2">
         <button
           type="button"
           onClick={onManageFeeds}
-          className="flex items-center gap-1.5 rounded-full bg-sky-300/10 px-4 py-2 text-xs font-semibold text-sky-100 hover:bg-sky-300/15"
+          className="flex items-center gap-1.5 rounded-lg border border-line px-4 py-2 text-xs font-semibold text-gold-100 hover:bg-gold-300/15"
         >
           <Rss className="size-3.5" />
           購読フィードを管理
           {proposalCount > 0 && (
-            <span className="rounded-full bg-amber-300/90 px-1.5 text-[10px] font-semibold text-zinc-950">
+            <span className="rounded-full bg-gold-400 px-1.5 text-[10px] font-semibold text-zinc-950">
               提案 {proposalCount}
             </span>
           )}
@@ -515,7 +541,7 @@ function DataSection({
         <button
           type="button"
           onClick={onManageFollows}
-          className="flex items-center gap-1.5 rounded-full bg-amber-200/10 px-4 py-2 text-xs font-semibold text-amber-100 hover:bg-amber-200/15"
+          className="flex items-center gap-1.5 rounded-lg border border-line px-4 py-2 text-xs font-semibold text-gold-100 hover:bg-gold-200/15"
         >
           <Star className="size-3.5" />
           フォローするサイトを管理
@@ -539,7 +565,7 @@ function LogSection({ lines }: { lines: string[] }) {
         <ChevronDown className={`ml-auto size-4 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
-        <pre className="mt-2 max-h-64 overflow-auto rounded-2xl border border-white/[0.07] bg-black/40 p-3 text-[10px] leading-relaxed whitespace-pre-wrap text-zinc-400">
+        <pre className="mt-2 max-h-64 overflow-auto rounded-lg border border-line bg-black/40 p-3 text-[10px] leading-relaxed whitespace-pre-wrap text-zinc-400">
           {lines.length ? lines.join("\n") : "ログはまだありません"}
         </pre>
       )}
@@ -550,9 +576,10 @@ function LogSection({ lines }: { lines: string[] }) {
 function AppSection({ status }: { status: SettingsStatus }) {
   const { app } = status;
   return (
-    <section className="space-y-0.5 px-1 text-[11px] text-zinc-600">
+    <section className="space-y-0.5 px-1 text-[11px] text-zinc-500">
       <p>
-        Ranbiki {app.commit ?? ""}
+        Ranbiki {RELEASE.name} －{RELEASE.reading}－ {RELEASE.version}
+        {app.commit && ` (${app.commit})`}
         {app.builtAt && ` · ビルド ${relativeTime(app.builtAt)}`} · サーバー起動 {relativeTime(app.startedAt)} · Node{" "}
         {app.node}
       </p>

@@ -18,6 +18,7 @@ export const DEFAULT_PREFS: NotifyPrefs = {
   morning: false,
   noon: false,
   evening: false,
+  follow: false,
   digest: true,
   digestTime: "21:00",
 };
@@ -95,6 +96,7 @@ export function normalizePrefs(raw: unknown): NotifyPrefs {
     morning: flag(p.morning, DEFAULT_PREFS.morning),
     noon: flag(p.noon, DEFAULT_PREFS.noon),
     evening: flag(p.evening, DEFAULT_PREFS.evening),
+    follow: flag(p.follow, DEFAULT_PREFS.follow),
     digest: flag(p.digest, DEFAULT_PREFS.digest),
     digestTime: typeof p.digestTime === "string" && HM.test(p.digestTime) ? p.digestTime : DEFAULT_PREFS.digestTime,
   };

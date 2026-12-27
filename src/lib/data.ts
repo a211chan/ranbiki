@@ -33,6 +33,7 @@ export function normalizeArticle(raw: Partial<Article>): Article | null {
     summary: raw.summary ?? "",
     score: Math.max(0, Math.min(100, Number(raw.score ?? 50))),
     reason: raw.reason ?? "",
+    ...(typeof raw.hook === "string" && raw.hook.trim() && { hook: raw.hook.trim().slice(0, 60) }),
     ...(typeof raw.first_seen === "string" && raw.first_seen && { first_seen: raw.first_seen }),
     ...(typeof raw.rank === "number" && { rank: raw.rank }),
     ...(typeof raw.ai_score === "number" && { ai_score: raw.ai_score }),

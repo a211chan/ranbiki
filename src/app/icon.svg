@@ -3,12 +3,12 @@
        ライト/ダーク両方のタブで見えるよう暗色タイルに載せ、小サイズ向けに線を太くしている。 -->
   <defs>
     <linearGradient id="g" x1="8" y1="12" x2="54" y2="52" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#A7F3D0"/>
-      <stop offset="0.5" stop-color="#BFE3F0"/>
-      <stop offset="1" stop-color="#C4B5FD"/>
+      <stop offset="0" stop-color="#F4E2BC"/>
+      <stop offset="0.5" stop-color="#E0B15E"/>
+      <stop offset="1" stop-color="#D3973E"/>
     </linearGradient>
   </defs>
-  <rect width="64" height="64" rx="14" fill="#09090D"/>
+  <rect width="64" height="64" rx="14" fill="#141D26"/>
   <g transform="translate(1.5 0)">
     <g stroke="url(#g)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
       <path d="M17.5 23.5A12.5 12.5 0 0 1 42.5 23.5Z"/>

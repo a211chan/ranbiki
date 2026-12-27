@@ -1,7 +1,7 @@
 // Ranbiki service worker: アプリシェルはキャッシュ優先、記事などのAPIはネットワーク優先（届かなければ前回分）
 // キャッシュで代わりに返したときは x-ranbiki-offline ヘッダーを付け、画面に「接続できません」を出させる
-const VERSION = "ranbiki-v4";
-const SHELL = ["/", "/manifest.json", "/ranbiki.svg", "/icons/192", "/icons/512"];
+const VERSION = "ranbiki-v6";
+const SHELL = ["/", "/manifest.json", "/ranbiki.svg?v=kohaku", "/icons/192?v=kohaku", "/icons/512?v=kohaku"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -67,7 +67,11 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(networkFirst(request, { flag: true }));
   } else if (request.mode === "navigate") {
     event.respondWith(networkFirst(request, { flag: false }));
-  } else if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/")) {
+  } else if (
+    url.pathname.startsWith("/_next/static/") ||
+    url.pathname.startsWith("/icons/") ||
+    url.pathname.startsWith("/art/")
+  ) {
     event.respondWith(staleWhileRevalidate(request));
   }
 });
@@ -86,7 +90,7 @@ self.addEventListener("push", (event) => {
     self.registration.showNotification(title, {
       body: data.body || "",
       tag: data.tag || "ranbiki",
-      icon: "/icons/192",
+      icon: "/icons/192?v=kohaku",
       lang: "ja",
       data: { url: data.url || "/" },
     }),
@@ -100,7 +104,11 @@ self.addEventListener("notificationclick", (event) => {
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
       const open = list.find((c) => new URL(c.url).origin === self.location.origin);
-      if (open) return open.focus();
+      if (open) {
+        // 開き直さずに、通知が指す画面へ移ってもらう（AppShell が受け取る）
+        open.postMessage({ type: "ranbiki-open", hash: new URL(target).hash });
+        return open.focus();
+      }
       return self.clients.openWindow(target);
     }),
   );

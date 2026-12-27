@@ -23,6 +23,8 @@ export interface Article {
   first_seen?: string;
   category: Category;
   summary: string;
+  /** 注目ポイント（30〜40字）。追加前に要約した記事には無い（表示は src/lib/interest.ts の articleHook で補う） */
+  hook?: string;
   score: number;
   /** 並び順に使う値（score × 鮮度。古い記事ほど小さい） */
   rank?: number;
@@ -58,6 +60,8 @@ export interface WatchSite {
   feed: string;
   site: string;
   added_at: string;
+  /** 新着の通知から外したサイトだけ false（省略時は通知する） */
+  notify?: boolean;
 }
 
 export type EngagementType = "open" | "click" | "save" | "later";
@@ -152,6 +156,9 @@ export interface FetchStatus {
   /** articles.json の生成時刻（GET /api/fetch のみ。自動更新を画面に反映するのに使う） */
   articlesGeneratedAt?: string | null;
 }
+
+/** 配信元の置き場所。feed は購読フィード（AIが選別）、follow はフォロー（全件） */
+export type SourceKind = "feed" | "follow";
 
 /** 購読フィードの追加元。file は feeds.txt に手で書いた行（ひな形の行を含む） */
 export type FeedOrigin = "tune" | "manual" | "agent" | "file";
@@ -287,12 +294,33 @@ export interface ScheduleRun {
   new?: number;
 }
 
+/** 1日1本、起動時に見せる記事（data/distill_state.json） */
+export interface DistillDrop {
+  /** 抽選した日（Mac mini のローカル日付） */
+  date: string;
+  /** 抽選したときの更新（手動で引いたときは null） */
+  slot: ScheduleSlot["name"] | null;
+  drawnAt: string | null;
+  article: Article;
+}
+
+/** スプレッドシート同期の直近の結果（data/sync_state.json の last_run） */
+export interface SheetSyncRun {
+  at: string;
+  result: "ok" | "error";
+  /** 追記した件数 */
+  sent: number;
+  message: string;
+}
+
 /** 端末ごとの通知の設定（data/push_subscriptions.json） */
 export interface NotifyPrefs {
   /** 朝・昼・夜の自動更新が終わったとき */
   morning: boolean;
   noon: boolean;
   evening: boolean;
+  /** フォロー中のサイトに新着があったとき（自動更新のたび。新着が無ければ送らない） */
+  follow: boolean;
   /** 1日1回の「今日のまとめ」 */
   digest: boolean;
   /** まとめを送る時刻（HH:MM、Mac mini のローカル時刻・15分単位） */
@@ -339,7 +367,13 @@ export interface SettingsStatus {
     feeds: number;
     preferencesChars: number;
     sessions: number;
+    /** スプレッドシート同期の直近の結果（使っていなければ null） */
+    sheetSync: SheetSyncRun | null;
   };
+  /** スプレッドシート連携の設定と、これまでに送った件数 */
+  sheet: { configured: boolean; time: string; total: number; tabs: string[] };
+  /** 今日の「蒸留の一滴」を引いた時刻（まだなら null） */
+  distilledAt: string | null;
   fetch: FetchStatus;
   /** 取得ログの末尾（launchd の自動更新分を含む） */
   fetchLog: string[];

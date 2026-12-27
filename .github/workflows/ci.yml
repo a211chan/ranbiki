@@ -25,6 +25,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
+      - run: npm run test:web
       - run: npm run build
 
   python:
@@ -36,3 +37,5 @@ jobs:
         with:
           python-version: "3.11"
       - run: python -m compileall -q scripts
+      - run: pip install -q -r requirements.txt
+      - run: python -m unittest discover -s tests

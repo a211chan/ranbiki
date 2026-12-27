@@ -2,14 +2,20 @@
 // ヘッダー用 React コンポーネントと PWA アイコン生成（/icons/[size]）で共有する。
 // public/ranbiki.svg も同じ形状なので、変更時は合わせて更新すること。
 
+/**
+ * アイコンの版。manifest.json・sw.js の `?v=` と同じ値にする（tests/icons.test.mjs で確かめる）。
+ * Chrome は manifest の icons 欄が変わらないとホーム画面のアイコンを更新しないので、色や形を変えたら付け替える
+ */
+export const ICON_VERSION = "kohaku";
+
 export const MARK_VIEWBOX = "0 0 64 64";
 export const MARK_STROKE_WIDTH = 2.6;
 
-/** パステルミント → ラベンダー（左上から右下へ） */
+/** 淡い琥珀 → 濃い琥珀（左上から右下へ） */
 export const MARK_GRADIENT = {
-  from: "#A7F3D0",
-  via: "#BFE3F0",
-  to: "#C4B5FD",
+  from: "#F4E2BC",
+  via: "#E0B15E",
+  to: "#D3973E",
   x1: 8,
   y1: 12,
   x2: 54,

@@ -60,6 +60,11 @@ data/push_subscriptions.json
 data/push_state.json
 data/feed_proposals.json
 data/feed_stats.json
+data/distill_state.json
+data/sync_state.json
+data/sync_archive.jsonl
+data/notebook_map.json
+data/.sync.lock
 data/*.tmp
 
 # logs / local tool settings

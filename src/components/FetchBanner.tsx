@@ -25,12 +25,12 @@ export function FetchBanner({ state, onClose }: { state: BannerState; onClose: (
           className="overflow-hidden"
         >
           <div
-            className={`relative mb-3 flex items-center gap-3 overflow-hidden rounded-2xl border px-4 py-3 text-sm backdrop-blur-xl ${
+            className={`relative mb-3 flex items-center gap-3 overflow-hidden rounded-lg border px-4 py-3 text-sm ${
               state.kind === "error"
-                ? "border-amber-300/20 bg-amber-300/[0.07] text-amber-100"
+                ? "border-shu-300/20 bg-shu-300/[0.07] text-shu-100"
                 : state.kind === "success"
                   ? "border-emerald-300/20 bg-emerald-300/[0.07] text-emerald-100"
-                  : "border-violet-300/20 bg-violet-300/[0.07] text-violet-100"
+                  : "border-gold-300/20 bg-gold-300/[0.07] text-gold-100"
             }`}
           >
             {state.kind === "running" ? (
@@ -61,7 +61,7 @@ export function FetchBanner({ state, onClose }: { state: BannerState; onClose: (
             {state.kind === "running" && (
               <motion.span
                 aria-hidden
-                className="absolute bottom-0 left-0 h-0.5 w-1/3 rounded-full bg-gradient-to-r from-transparent via-violet-300 to-transparent"
+                className="absolute bottom-0 left-0 h-0.5 w-1/3 rounded-full bg-gradient-to-r from-transparent via-gold-300 to-transparent"
                 animate={{ x: ["-100%", "300%"] }}
                 transition={{ duration: 1.4, repeat: Infinity, ease: "easeInOut" }}
               />

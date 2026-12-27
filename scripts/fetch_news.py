@@ -107,9 +107,13 @@ def read_feeds() -> list[dict]:
     return list(feeds.values())
 
 
+# 幅のない文字（ゼロ幅スペース・単語結合子・BOM）。絵文字をつなぐ ZWJ (U+200D) は残す
+INVISIBLE = re.compile("[\u200b\u2060\ufeff]")
+
+
 def strip_html(text: str) -> str:
     text = re.sub(r"<[^>]+>", " ", text or "")
-    return re.sub(r"\s+", " ", html.unescape(text)).strip()
+    return re.sub(r"\s+", " ", INVISIBLE.sub("", html.unescape(text))).strip()
 
 
 def entry_time(entry) -> str:
@@ -158,7 +162,16 @@ def fetch_entries(feeds: list[dict], limit: int) -> list[dict]:
     return list(items.values())
 
 
-# 要約・採点の指示を変えたら上げる（保存済みの採点を作り直す）
+HOOK_MAX = 45  # 30〜40字で頼む。少しの超過はそのまま使い、これを超えたら40字に詰める
+
+
+def clean_hook(value) -> str:
+    text = re.sub(r"\s+", " ", value).strip() if isinstance(value, str) else ""
+    return text if len(text) <= HOOK_MAX else text[:39] + "…"
+
+
+# 要約・採点の指示を変えたら上げる（保存済みの採点を作り直す）。
+# hook の追加では上げていない: 全件の採点し直しを避け、hook の無い既存記事は画面側で要約から補う
 SUMMARY_PROMPT_VERSION = 2
 
 
@@ -225,6 +238,7 @@ def save_summary_cache(articles: list[dict], prefs: str, model: str) -> None:
         items[a["id"]] = {
             "category": a["category"],
             "summary": a["summary"],
+            **({"hook": a["hook"]} if a.get("hook") else {}),
             "ai_score": a["ai_score"],
             "reason": a.get("reason", ""),
             "ai": True,
@@ -268,10 +282,11 @@ def summarize_with_gemini(
                 "id": types.Schema(type=types.Type.STRING),
                 "category": types.Schema(type=types.Type.STRING, enum=CATEGORIES),
                 "summary": types.Schema(type=types.Type.STRING),
+                "hook": types.Schema(type=types.Type.STRING),
                 "score": types.Schema(type=types.Type.INTEGER),
                 "reason": types.Schema(type=types.Type.STRING),
             },
-            required=["id", "category", "summary", "score", "reason"],
+            required=["id", "category", "summary", "hook", "score", "reason"],
         ),
     )
     thinking = types.ThinkingConfig(thinking_level=GEMINI_THINKING) if GEMINI_THINKING else None
@@ -286,6 +301,8 @@ def summarize_with_gemini(
             "あなたはパーソナルニュースキュレーターです。以下のユーザー嗜好プロファイルを踏まえ、"
             "各記事について次を日本語で出力してください。\n"
             "- summary: 120〜180字の要約（事実ベース、誇張なし）\n"
+            "- hook: この記事の注目ポイントを30〜40字の1文で。タイトルの言い換えではなく、"
+            "読むと分かる具体的な事実・数字・違いを書く（誇張・煽り・「〜とは？」で終わる問いかけは不可）\n"
             "- category: 次の定義から1つ\n"
             f"{CATEGORY_GUIDE}\n"
             "- score: ユーザーにとっての関心度 0〜100（不要と明記された分野は低く）\n"
@@ -498,6 +515,7 @@ def main() -> int:
                 "first_seen": first_seen.get(it["id"], now_iso),
                 "category": category,
                 "summary": r.get("summary") or it["_body"][:180],
+                **({"hook": hook} if (hook := clean_hook(r.get("hook"))) else {}),
                 # 既存記事は前回の ai_score（行動補正前）を使う
                 "ai_score": max(0, min(100, int(r.get("ai_score", r.get("score", 50))))),
                 "reason": r.get("reason", ""),

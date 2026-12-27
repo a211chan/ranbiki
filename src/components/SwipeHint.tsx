@@ -35,7 +35,17 @@ export function useSwipeHint(id: string) {
   return { show, dismiss };
 }
 
-export function SwipeHint({ show, onClose, children }: { show: boolean; onClose: () => void; children: string }) {
+export function SwipeHint({
+  show,
+  onClose,
+  note = "フィードとフォローは上で切り替え",
+  children,
+}: {
+  show: boolean;
+  onClose: () => void;
+  note?: string;
+  children: string;
+}) {
   return (
     <AnimatePresence initial={false}>
       {show && (
@@ -48,18 +58,18 @@ export function SwipeHint({ show, onClose, children }: { show: boolean; onClose:
           transition={{ type: "spring", stiffness: 320, damping: 32 }}
           className="overflow-hidden"
         >
-          <div className="mb-3 flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-sm text-zinc-200 backdrop-blur-xl">
+          <div className="mb-3 flex items-center gap-3 rounded-lg border border-line bg-white/[0.05] px-4 py-3 text-sm text-zinc-200 ">
             <motion.span
               aria-hidden
               animate={{ x: [0, -4, 4, 0] }}
               transition={{ duration: 1.6, repeat: Infinity, repeatDelay: 1.2, ease: "easeInOut" }}
-              className="shrink-0 text-violet-200"
+              className="shrink-0 text-gold-200"
             >
               <ArrowLeftRight className="size-4" />
             </motion.span>
             <p className="min-w-0 flex-1 leading-snug">
               {children}
-              <span className="block text-xs text-zinc-500">画面の切り替えは下のドックをタップ</span>
+              <span className="block text-xs text-zinc-500">{note}</span>
             </p>
             <button
               type="button"

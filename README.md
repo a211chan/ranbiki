@@ -8,6 +8,43 @@
 
 Mac mini で動かすパーソナルAIニュースキュレーター（PWA）。データは `data/` 配下のローカルファイルのみ。仕様は [CLAUDE.md](CLAUDE.md)、色やUIの決まりは [docs/DESIGN.md](docs/DESIGN.md) を参照。
 
+**Language:** [English](#english-overview) ｜ [日本語](#開発の背景)
+
+## English overview
+
+**Ranbiki is a self-hosted AI news curator that you tune by chatting.** It collects articles from your RSS feeds, has Gemini summarize and score them against your interests, and shows the result as an installable web app (PWA) on your phone. It is built to run on a Mac mini at home, for one person. The name comes from *ranbiki* (蘭引), a traditional Japanese still.
+
+> **Japanese only for now.** The interface, the AI-written summaries, and the rest of this README are in Japanese. Articles from English feeds are summarized in Japanese too.
+
+- **Tune it by talking.** Say something like "just the key points for new gadgets" or "I also want baseball news". The AI rewrites your taste profile, adjusts the category tabs, and suggests new feeds when a topic is short on articles. Suggested feeds are added only if you approve them.
+- **A taste profile you can read.** Your preferences are a short plain-text file (`data/preferences.md`), which you can read and edit yourself.
+- **No ads, no unread counts.** Articles you probably missed come back once, instead of piling up as a backlog.
+- **Follow the sites you never want to miss.** Their articles appear in a separate RSS reader, whatever their score.
+- **No database.** Everything is stored as local JSON, Markdown, and text files under `data/`.
+
+**What leaves your machine:** to summarize, score, and tune, Ranbiki sends article text, your taste profile, your chat messages, and a summary of your reading activity (including some article titles and the times you open the app) to the Gemini API. API usage is billed to your own key.
+
+**Keep it private:** there is no login screen. Do not expose it directly to the internet. Reach it over a private network with HTTPS, such as [Tailscale](https://tailscale.com/).
+
+### Quick start
+
+You need Node.js (CI uses version 22) and Python 3.11 or later. Without an API key, the app opens with sample articles, so you can look around first.
+
+```bash
+git clone https://github.com/a211chan/ranbiki.git
+cd ranbiki
+npm install
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+cp .env.example .env.local   # add your GEMINI_API_KEY (optional for a first look)
+npm run dev                  # open http://localhost:3000
+```
+
+To collect real articles, run `.venv/bin/python scripts/fetch_news.py`. To keep Ranbiki running and update it three times a day, run `npm run service:install` (macOS only).
+
+See the [screenshots](#画面) below. Licensed under [MIT](LICENSE).
+
+---
+
 | 版 | 番号 | 主な変更 |
 | --- | --- | --- |
 | **琥珀** | 2.0.x | 藍×琥珀の夜モードに刷新、下のメニューを5項目に、「蒸留の一滴」の情景 |
